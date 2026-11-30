@@ -40,6 +40,8 @@ def client(tmp_path):
     mock_wm.auto_rename_if_untitled = AsyncMock(return_value=None)
     mock_wm.archive_page = AsyncMock()
     mock_wm.create_new_page = AsyncMock(return_value="clients/Untitled.md")
+    mock_wm.run_checks.return_value = MagicMock(
+        model_dump=lambda: {"findings": [], "summary": "No problems found by the checks."})
     mock_wm.lint = AsyncMock(return_value=MagicMock(model_dump=lambda: {"findings": [], "summary": "Clean."}))
     mock_wm.get_entity_types.return_value = {
         "clients": {"name": "Clients", "singular": "client"},
@@ -292,3 +294,9 @@ def test_patch_frontmatter_field_invalid_path(client):
         json={"field": "status", "value": "Dormant"}
     )
     assert response.status_code in (400, 404, 422)
+
+
+def test_lint_checks_endpoint(client):
+    response = client.post("/api/lint/checks")
+    assert response.status_code == 200
+    assert response.json() == {"findings": [], "summary": "No problems found by the checks."}

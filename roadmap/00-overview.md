@@ -1,4 +1,4 @@
-# Faragopedia — Roadmap (10 points + 11, added 2026-11-30)
+# Faragopedia — Roadmap (10 points + 11 and 12, added 2026-11-30)
 
 > Authored 2026-07-07 after a full review of the codebase (`Faragopedia-Sales`), the live app at `faragopedia.ai-wise.uk`, a backend security audit, a frontend-architecture review, and competitive research against Outline, BookStack, Wiki.js, Notion, Confluence, Docmost, Slite, AppFlowy, AnyType and Obsidian.
 >
@@ -27,6 +27,7 @@ A capable single-user, file-based, LLM-powered wiki: entity-folder markdown page
 | [09](09-ai-semantic-search-grounded-qa.md) | Semantic search, grounded Q&A & autolinking | **P1** | M–L | Search is keyword-only; chat spends an LLM relevance pass over the full page catalog every question, uncited (lint is the true whole-wiki prompt). Semantic + RAG with citations is the core differentiator. |
 | [10](10-ux-polish-command-palette-accessibility.md) | UX polish: Cmd+K, onboarding, feedback, accessibility | **P2** | M | 20+ unlabeled icon buttons, zero modal focus management, patchy loading feedback, no command palette. Adoption polish. |
 | [11](11-visual-design-refresh.md) | Visual design refresh (type, buttons, icons) + unread dots & Unread filter | **P1** (dots/filter) / P2 | S + M | Added 2026-11-30. No chosen typeface, 4 radii, 95 bold/semibold uses, no shared Button; unread pages only bolded. Colours stay. |
+| [12](12-lint-at-scale.md) | Lint that works at any wiki size: code checks, archive cleans its links, small-edit fixes, batched incremental AI review | **P1** | S + S + M + M | Added 2026-11-30. The one-request AI lint can't fit the live wiki (~1M tokens vs 200k); archiving leaves dead links. |
 
 ## Note on the items you named
 
@@ -46,7 +47,8 @@ Dependencies drive the order more than raw priority:
 5. **Content trust & collaboration:** **07** (history) → **08** (comments/notifications, reuses 05's audit infra).
 6. **Differentiator:** **09** (semantic search/RAG) — schedule after 05 so its embedding/query spend is visible; independent enough to start earlier if desired.
 7. **Look & feel:** **11** — part A (unread dots/filter) ships any time; foundations land before 10 so 10 builds on the new components.
-8. **Continuous:** **10** (UX polish) — the accessibility/feedback quick wins can ride along in every other branch; the command palette wants 06 and is best after 09.
+8. **Maintenance:** **12** — part 1 (code checks) any time; part 3 before the wiki doubles again.
+9. **Continuous:** **10** (UX polish) — the accessibility/feedback quick wins can ride along in every other branch; the command palette wants 06 and is best after 09.
 
 ```
 01 ─┐

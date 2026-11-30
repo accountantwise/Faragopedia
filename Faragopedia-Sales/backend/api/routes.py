@@ -564,6 +564,16 @@ async def run_lint(wm: WM):
         raise HTTPException(status_code=500, detail=f"Error running lint: {str(e)}")
 
 
+@router.post("/lint/checks")
+async def run_lint_checks(wm: WM):
+    """Code-only checks over the whole wiki (no AI). Roadmap 12 part 1."""
+    try:
+        report = await asyncio.to_thread(wm.run_checks)
+        return report.model_dump()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error running checks: {str(e)}")
+
+
 @router.post("/lint/fix")
 async def fix_lint_findings(wm: WM, request: LintFixRequest):
     try:

@@ -64,9 +64,10 @@ def test_staff_with_a_pipeline_relationship(wiki):
     assert any("pipeline relationship 'Client'" in d for d in _descs(wiki))
 
 
-def test_link_to_a_missing_page(wiki):
+def test_link_to_a_missing_page_is_left_to_wiki_checks(wiki):
+    # Moved to wiki_checks.broken_link (all folders, all link forms); no double reporting.
     _page(wiki, "contacts/x-y.md", '---\nname: "X Y"\ncompany: "[[companies/gone]]"\n---\n')
-    assert any("missing page(s): companies/gone" in d for d in _descs(wiki))
+    assert not any("companies/gone" in d for d in _descs(wiki))
 
 
 def test_every_finding_is_tagged_and_manual(wiki):
@@ -95,8 +96,10 @@ async def test_lint_puts_data_rules_first(tmp_path, wiki):
     with patch.object(m, "_run_lint_llm", new_callable=AsyncMock, return_value=llm):
         report = await m.lint()
     assert report.findings[0].description.startswith(data_lint.PREFIX)
+    assert report.findings[0].source == "rule"
     assert report.findings[-1].description == "add more"
-    assert report.summary.startswith("1 data-rule finding(s); ")
+    assert report.findings[-1].source == "ai"
+    assert "rule finding(s); " in report.summary
 
 
 @pytest.mark.asyncio

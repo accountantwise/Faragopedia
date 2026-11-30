@@ -327,7 +327,15 @@ const App: React.FC = () => {
       case 'Archive':
         return <ArchiveView key={activeWorkspaceId} />;
       case 'Lint':
-        return <LintView key={activeWorkspaceId} />;
+        return (
+          <LintView
+            key={activeWorkspaceId}
+            onOpenPage={(path) => {
+              setPendingChatPage(path);
+              setCurrentView('Wiki');
+            }}
+          />
+        );
       case 'Links':
         return <LinkView key={activeWorkspaceId} />;
       default:

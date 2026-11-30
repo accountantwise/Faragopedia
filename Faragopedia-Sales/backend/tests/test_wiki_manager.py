@@ -818,9 +818,10 @@ async def test_lint_returns_report(tmp_path):
         report = await manager.lint()
 
     assert isinstance(report, LintReport)
-    assert len(report.findings) == 1
-    assert report.findings[0].severity == "warning"
-    assert report.summary == "1 warning found."
+    # The code checks run first: the page is an orphan (index.md does not count as a link).
+    assert [f.check for f in report.findings] == ["orphan", "ai"]
+    assert report.findings[-1].severity == "warning"
+    assert report.summary.endswith("1 warning found.")
 
     # Lint is read-only — no files written except log
     log_content = (wiki / "log.md").read_text()
