@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { X, Upload, FileText, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react'
+import { Upload, FileText, AlertTriangle, CheckCircle } from 'lucide-react'
+import { Dialog, Button } from './ui'
 import { API_BASE } from '../config'
 
 interface Props {
@@ -141,25 +142,32 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
   const importCount = pendingFiles.filter(q => q.resolution !== 'skip').length
 
   return (
-    <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}>
-      <div style={{ backgroundColor: 'white', borderRadius: '0.5rem', width: '100%', maxWidth: '28rem', maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <div className="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Import into "{folder}"</h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+    <Dialog
+      open
+      onClose={onClose}
+      dismissible={!importing}
+      title={<>Import into {folder}</>}
+      description="Markdown files become pages in this folder."
+      icon={<Upload className="w-4 h-4" />}
+      footer={
+        <>
+          <Button variant="ghost" disabled={importing} onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={!canImport} loading={importing} onClick={handleImport}>
+            {importCount > 0 ? `Import ${importCount} file${importCount > 1 ? 's' : ''}` : 'Import'}
+          </Button>
+        </>
+      }
+    >
+        <div className="flex flex-col gap-3">
           <div
             onDragOver={e => { e.preventDefault(); setIsDragging(true) }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={e => { e.preventDefault(); setIsDragging(false); addFiles(e.dataTransfer.files) }}
             onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${isDragging ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-300 dark:border-gray-600 hover:border-gray-400'}`}
+            className={`border-2 border-dashed rounded-surface p-6 text-center cursor-pointer transition-colors ${isDragging ? 'border-accent bg-accent-soft' : 'border-line hover:border-fg-subtle'}`}
           >
-            <Upload className="w-6 h-6 text-gray-400 mx-auto mb-1" />
-            <p className="text-sm text-gray-500 dark:text-gray-400">Drop .md files here or click to browse</p>
+            <Upload className="w-6 h-6 text-fg-subtle mx-auto mb-1" />
+            <p className="text-sm text-fg-muted dark:text-fg-subtle">Drop .md files here or click to browse</p>
             <input ref={fileInputRef} type="file" accept=".md" multiple className="hidden" onChange={e => { if (e.target.files) addFiles(e.target.files) }} />
           </div>
 
@@ -170,7 +178,7 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
           )}
 
           {queuedFiles.length > 0 && (
-            <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden divide-y divide-gray-100 dark:divide-gray-700">
+            <div className="border border-line rounded-control overflow-hidden divide-y divide-line">
               {queuedFiles.map(q => (
                 <div
                   key={q.file.name}
@@ -178,8 +186,8 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                      <span className="text-sm text-gray-700 dark:text-gray-300 truncate">{q.file.name}</span>
+                      <FileText className="w-3.5 h-3.5 text-fg-subtle flex-shrink-0" />
+                      <span className="text-sm text-fg truncate">{q.file.name}</span>
                     </div>
                     <div className="flex-shrink-0">
                       {q.status === 'ready' && <span className="text-xs text-green-600 dark:text-green-400">Ready</span>}
@@ -188,13 +196,13 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
                       {q.status === 'conflict' && !q.resolution && (
                         <div className="flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
-                          <button onClick={() => setResolution(q.file.name, 'overwrite')} className="text-xs px-1.5 py-0.5 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 dark:text-gray-300">Overwrite</button>
-                          <button onClick={() => setResolution(q.file.name, 'skip')} className="text-xs px-1.5 py-0.5 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 dark:text-gray-300">Skip</button>
-                          <button onClick={() => setResolution(q.file.name, { rename: '' })} className="text-xs px-1.5 py-0.5 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 dark:text-gray-300">Rename…</button>
+                          <button onClick={() => setResolution(q.file.name, 'overwrite')} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Overwrite</button>
+                          <button onClick={() => setResolution(q.file.name, 'skip')} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Skip</button>
+                          <button onClick={() => setResolution(q.file.name, { rename: '' })} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Rename…</button>
                         </div>
                       )}
-                      {q.status === 'conflict' && q.resolution === 'overwrite' && <span className="text-xs text-blue-600 dark:text-blue-400">Overwrite</span>}
-                      {q.status === 'conflict' && q.resolution === 'skip' && <span className="text-xs text-gray-400">Skip</span>}
+                      {q.status === 'conflict' && q.resolution === 'overwrite' && <span className="text-xs text-accent-fg dark:text-blue-400">Overwrite</span>}
+                      {q.status === 'conflict' && q.resolution === 'skip' && <span className="text-xs text-fg-subtle">Skip</span>}
                     </div>
                   </div>
                   {q.status === 'conflict' && typeof q.resolution === 'object' && (
@@ -204,7 +212,7 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
                         value={q.renameValue ?? ''}
                         onChange={e => setRenameValue(q.file.name, e.target.value)}
                         placeholder="new-filename.md"
-                        className={`text-xs w-full border rounded px-2 py-1 dark:bg-gray-800 dark:text-gray-200 ${isRenameConflict(q) ? 'border-red-400' : 'border-gray-300 dark:border-gray-600'}`}
+                        className={`text-xs w-full border rounded px-2 py-1 ${isRenameConflict(q) ? 'border-red-400' : 'border-line'}`}
                       />
                       {isRenameConflict(q) && (
                         <p className="text-xs text-red-500 dark:text-red-400 mt-0.5">That name is already taken</p>
@@ -216,18 +224,6 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
             </div>
           )}
         </div>
-
-        <div style={{ padding: '12px 16px', borderTop: '1px solid #f3f4f6', display: 'flex', justifyContent: 'flex-end', flexShrink: 0 }}>
-          <button
-            onClick={handleImport}
-            disabled={!canImport}
-            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {importing && <Loader2 className="w-4 h-4 animate-spin" />}
-            {importCount > 0 ? `Import ${importCount} file${importCount > 1 ? 's' : ''}` : 'Import'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   )
 }

@@ -10,7 +10,7 @@ import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
 import { formatPageName } from '../utils/formatPageName';
-import { Fab, Button, IconButton, Badge, Input, ActionMenu, ActionMenuItem } from './ui';
+import { Fab, Button, IconButton, Badge, Input, ActionMenu, ActionMenuItem, Dialog, Field } from './ui';
 import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
 import ErrorToast from './ErrorToast';
@@ -2111,76 +2111,67 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
       {/* New Folder Dialog */}
       {showNewFolderDialog && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowNewFolderDialog(false)}>
-          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6 w-full max-w-sm space-y-4 border border-gray-100 dark:border-gray-800" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">New Folder</h3>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Display Name</label>
-              <input
-                autoFocus
+        <Dialog
+          open
+          onClose={() => setShowNewFolderDialog(false)}
+          title="New folder"
+          description="A folder is a section of the wiki, like Clients or Photographers."
+          icon={<FolderPlus className="w-4 h-4" />}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setShowNewFolderDialog(false)}>Cancel</Button>
+              <Button variant="primary" disabled={!newFolderName.trim() || !newFolderDisplayName.trim()} onClick={handleCreateFolder}>Create folder</Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="Name" htmlFor="nf-name">
+              <Input
+                id="nf-name"
                 value={newFolderDisplayName}
                 onChange={e => {
                   setNewFolderDisplayName(e.target.value);
                   setNewFolderName(e.target.value.toLowerCase().replace(/\s+/g, '-'));
                 }}
-                className="w-full border dark:border-gray-700 bg-white dark:bg-gray-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
                 placeholder="e.g. Stylists"
               />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Folder ID</label>
-              <input
-                value={newFolderName}
-                onChange={e => setNewFolderName(e.target.value)}
-                className="w-full border dark:border-gray-700 bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2 text-sm text-gray-500 dark:text-gray-400"
-                placeholder="e.g. stylists"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description (for AI context)</label>
-              <input
-                value={newFolderDescription}
-                onChange={e => setNewFolderDescription(e.target.value)}
-                className="w-full border dark:border-gray-700 bg-white dark:bg-gray-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
-                placeholder="e.g. Hair and makeup stylists we work with"
-              />
-            </div>
-            <div className="flex justify-end space-x-2">
-              <button onClick={() => setShowNewFolderDialog(false)} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg">Cancel</button>
-              <button
-                onClick={handleCreateFolder}
-                disabled={!newFolderName.trim() || !newFolderDisplayName.trim()}
-                className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
-              >
-                Create
-              </button>
-            </div>
+            </Field>
+            <Field label="Folder ID" hint="Used in page addresses. Filled in from the name." htmlFor="nf-id">
+              <Input id="nf-id" value={newFolderName} onChange={e => setNewFolderName(e.target.value)} placeholder="e.g. stylists" className="font-mono text-ui text-fg-muted" />
+            </Field>
+            <Field label="Description" hint="Helps the AI decide what belongs in this folder." htmlFor="nf-desc">
+              <Input id="nf-desc" value={newFolderDescription} onChange={e => setNewFolderDescription(e.target.value)} placeholder="e.g. Hair and makeup stylists we work with" />
+            </Field>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Move Page Dialog */}
       {showMoveDialog && selectedPage && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowMoveDialog(false)}>
-          <div className="bg-white dark:bg-gray-900 rounded-xl shadow-xl p-6 w-full max-w-xs space-y-3 border border-gray-100 dark:border-gray-800" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Move to...</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Move "{selectedPage.split('/').pop()?.replace('.md', '').replace(/-/g, ' ')}" to:</p>
-            <div className="space-y-1">
-              {Object.entries(entityTypes)
-                .filter(([key]) => key !== selectedPage.split('/')[0])
-                .map(([key, data]) => (
-                  <button
-                    key={key}
-                    onClick={() => handleMovePage(key)}
-                    className="w-full text-left px-4 py-2 text-sm rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/50 hover:text-blue-700 dark:hover:text-blue-300 text-gray-700 dark:text-gray-300 transition-colors"
-                  >
-                    {data.name || key}
-                  </button>
-                ))}
-            </div>
-            <button onClick={() => setShowMoveDialog(false)} className="w-full text-center text-sm text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 mt-2">Cancel</button>
+        <Dialog
+          open
+          onClose={() => setShowMoveDialog(false)}
+          size="sm"
+          title="Move page"
+          description={<>Move <span className="font-medium text-fg">{pageLabel(selectedPage)}</span> to another section.</>}
+          icon={<MoveRight className="w-4 h-4" />}
+          footer={<Button variant="ghost" onClick={() => setShowMoveDialog(false)}>Cancel</Button>}
+        >
+          <div className="flex flex-col gap-1">
+            {Object.entries(entityTypes)
+              .filter(([key]) => key !== selectedPage.split('/')[0])
+              .map(([key, data]) => (
+                <button
+                  key={key}
+                  onClick={() => handleMovePage(key)}
+                  className="focus-ring w-full text-left px-3 h-10 text-sm rounded-control border border-line hover:bg-accent-soft hover:border-accent/40 hover:text-accent-fg text-fg transition-colors flex items-center justify-between"
+                >
+                  {data.name || key}
+                  <MoveRight className="w-4 h-4 text-fg-subtle" aria-hidden="true" />
+                </button>
+              ))}
           </div>
-        </div>
+        </Dialog>
       )}
 
       {error && (
@@ -2190,9 +2181,10 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       {showBulkMoveDialog && (
         <MoveDialog
           selectedCount={selectedPages.size}
+          destinations={entityTypes}
           initialDestination={
             selectedPages.size > 0
-              ? (Array.from(selectedPages)[0].split('/')[0] as any)
+              ? Array.from(selectedPages)[0].split('/')[0]
               : undefined
           }
           onConfirm={handleBulkMove}
@@ -2202,7 +2194,8 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
       {showConfirm && (
         <ConfirmDialog
-          message={`Archive ${selectedPages.size} page${selectedPages.size === 1 ? '' : 's'}? This can be undone from the Archive view.`}
+          title={`Archive ${selectedPages.size} page${selectedPages.size === 1 ? '' : 's'}?`}
+          message="You can restore them from the Archive view."
           confirmLabel="Archive"
           onConfirm={handleBulkArchivePages}
           onCancel={() => setShowConfirm(false)}
@@ -2211,8 +2204,10 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
       {showMarkAllConfirm && (
         <ConfirmDialog
-          message={`Mark all ${totalUnreadCount} unread pages as read?`}
+          title="Mark all as read?"
+          message={`This clears the unread dot on ${totalUnreadCount} pages.`}
           confirmLabel="Mark all read"
+          tone="primary"
           onConfirm={handleMarkAllRead}
           onCancel={() => setShowMarkAllConfirm(false)}
         />

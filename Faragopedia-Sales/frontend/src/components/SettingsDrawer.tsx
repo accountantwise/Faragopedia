@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, RefreshCw, Download, Settings, Upload } from 'lucide-react';
+import { RefreshCw, Download, Settings, Upload, Sun, Moon, Monitor, Loader2 } from 'lucide-react';
+import { Dialog } from './ui';
 import { API_BASE } from '../config';
 
 interface SettingsDrawerProps {
@@ -10,11 +11,34 @@ interface SettingsDrawerProps {
   onReconfigure: () => void;
 }
 
-const THEMES: { value: 'light' | 'dark' | 'system'; label: string }[] = [
-  { value: 'light', label: '☀ Light' },
-  { value: 'system', label: '◑ System' },
-  { value: 'dark', label: '● Dark' },
+const THEMES: { value: 'light' | 'dark' | 'system'; label: string; icon: React.ReactNode }[] = [
+  { value: 'light', label: 'Light', icon: <Sun className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { value: 'system', label: 'System', icon: <Monitor className="w-3.5 h-3.5" aria-hidden="true" /> },
+  { value: 'dark', label: 'Dark', icon: <Moon className="w-3.5 h-3.5" aria-hidden="true" /> },
 ];
+
+// Module level, not inside SettingsDrawer, so they keep their identity across
+// re-renders (a theme change would otherwise remount them and drop keyboard focus).
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section>
+    <h3 className="text-xs font-medium text-fg-muted mb-2">{title}</h3>
+    {children}
+  </section>
+);
+
+const Row: React.FC<{ icon: React.ReactNode; label: string; hint?: string; onClick: () => void; disabled?: boolean }> = ({ icon, label, hint, onClick, disabled }) => (
+  <button
+    onClick={onClick}
+    disabled={disabled}
+    className="focus-ring w-full flex items-start gap-3 px-3 py-2.5 rounded-control hover:bg-surface-muted text-left transition-colors disabled:opacity-50"
+  >
+    <span className="mt-0.5 shrink-0 text-fg-muted" aria-hidden="true">{icon}</span>
+    <span className="min-w-0">
+      <span className="block text-sm font-medium text-fg">{label}</span>
+      {hint && <span className="block text-xs text-fg-muted mt-0.5">{hint}</span>}
+    </span>
+  </button>
+);
 
 const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   open,
@@ -82,140 +106,54 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   };
 
   return (
-    <>
-      {/* Backdrop */}
-      {open && (
-        <div
-          className="fixed inset-0 bg-black/40 z-40"
-          onClick={onClose}
-        />
-      )}
-
-      {/* Drawer */}
-      <div
-        className="fixed inset-y-0 right-0 z-50 w-80 bg-white dark:bg-gray-900 shadow-2xl flex flex-col"
-        style={{
-          transform: open ? 'translateX(0)' : 'translateX(100%)',
-          transition: 'transform 0.3s ease-in-out',
-        }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-          <div className="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
-            <Settings className="w-4 h-4" />
-            Settings
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
-
-          {/* Appearance */}
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-              Appearance
-            </p>
-            <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
-              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Theme</p>
-              <div className="flex bg-gray-200 dark:bg-gray-700 rounded-lg p-1 gap-1">
-                {THEMES.map(t => (
-                  <button
-                    key={t.value}
-                    onClick={() => onThemeChange(t.value)}
-                    className={`flex-1 py-1.5 rounded-md text-xs font-medium transition-all ${
-                      theme === t.value
-                        ? 'bg-blue-600 text-white shadow'
-                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Wiki */}
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-              Wiki
-            </p>
-            <button
-              onClick={onReconfigure}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-sm"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Reconfigure Wiki
-            </button>
-          </div>
-
-          {/* Export */}
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-              Export
-            </p>
-            <div className="space-y-2">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      side="right"
+      title={<span className="flex items-center gap-2"><Settings className="w-4 h-4 text-fg-muted" aria-hidden="true" />Settings</span>}
+      footer={wikiName ? <p className="mr-auto text-xs text-fg-subtle">{wikiName}</p> : undefined}
+    >
+      <div className="space-y-6">
+        <Section title="Appearance">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-control bg-surface-muted" role="radiogroup" aria-label="Theme">
+            {THEMES.map(t => (
               <button
-                onClick={handleExportFull}
-                className="w-full flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-left transition-colors"
+                key={t.value}
+                role="radio"
+                aria-checked={theme === t.value}
+                onClick={() => onThemeChange(t.value)}
+                className={`focus-ring h-8 rounded-control text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  theme === t.value ? 'bg-accent text-white shadow-sm' : 'text-fg-muted hover:text-fg'
+                }`}
               >
-                <Download size={16} className="mt-0.5 shrink-0 text-gray-500 dark:text-gray-400" />
-                <div>
-                  <div className="text-sm font-medium text-gray-700 dark:text-gray-300">Export Full</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-500">All pages, sources, archive &amp; snapshots</div>
-                </div>
+                {t.icon}{t.label}
               </button>
-              <button
-                onClick={handleExportTemplate}
-                className="w-full flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-left transition-colors"
-              >
-                <Download size={16} className="mt-0.5 shrink-0 text-gray-500 dark:text-gray-400" />
-                <div>
-                  <div className="text-sm font-medium text-gray-700 dark:text-gray-300">Export Template</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-500">Schema &amp; folder structure only — no content</div>
-                </div>
-              </button>
-            </div>
+            ))}
           </div>
+        </Section>
 
-          {/* Import */}
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-              Import
-            </p>
-            <div className="space-y-2">
-              <button
-                onClick={handleImport}
-                disabled={importLoading}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-left transition-colors disabled:opacity-50"
-              >
-                <Upload size={16} className="shrink-0 text-gray-500 dark:text-gray-400" />
-                <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {importLoading ? 'Importing…' : 'Import Bundle'}
-                </div>
-              </button>
-              {importError && (
-                <p className="text-xs text-red-500 dark:text-red-400 px-1">{importError}</p>
-              )}
-            </div>
+        <Section title="Wiki">
+          <div className="-mx-3">
+            <Row icon={<RefreshCw className="w-4 h-4" />} label="Reconfigure wiki" hint="Re-run the setup wizard: name, sections and fields." onClick={onReconfigure} />
           </div>
+        </Section>
 
-        </div>
-
-        {/* Footer */}
-        {wikiName && (
-          <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-800">
-            <p className="text-xs text-gray-400 dark:text-gray-600">{wikiName}</p>
+        <Section title="Export">
+          <div className="-mx-3 space-y-0.5">
+            <Row icon={<Download className="w-4 h-4" />} label="Export everything" hint="All pages, sources, archive and snapshots." onClick={handleExportFull} />
+            <Row icon={<Download className="w-4 h-4" />} label="Export template" hint="Sections and fields only, no content." onClick={handleExportTemplate} />
           </div>
-        )}
+        </Section>
+
+        <Section title="Import">
+          <div className="-mx-3">
+            <Row icon={importLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              label={importLoading ? 'Importing…' : 'Import a bundle'} hint="A .zip made by Export." onClick={handleImport} disabled={importLoading} />
+          </div>
+          {importError && <p className="text-xs text-danger-fg mt-1" role="alert">{importError}</p>}
+        </Section>
       </div>
-    </>
+    </Dialog>
   );
 };
 

@@ -1,32 +1,34 @@
 import React from 'react';
+import { AlertTriangle, CheckCheck } from 'lucide-react';
+import { Dialog, Button } from './ui';
 
 type Props = {
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
   confirmLabel?: string;
+  title?: string;
+  /** 'danger' for destructive actions (archive, delete); 'primary' for the rest. */
+  tone?: 'danger' | 'primary';
 };
 
-const ConfirmDialog: React.FC<Props> = ({ message, onConfirm, onCancel, confirmLabel = 'Confirm' }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-    <div className="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full mx-4 animate-fade-in border border-gray-100">
-      <p className="text-gray-800 text-base mb-6 leading-relaxed">{message}</p>
-      <div className="flex justify-end gap-3">
-        <button
-          onClick={onCancel}
-          className="px-4 py-2 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-all text-sm font-medium"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={onConfirm}
-          className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 shadow-md hover:shadow-lg transition-all text-sm font-medium"
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </div>
-  </div>
+const ConfirmDialog: React.FC<Props> = ({ message, onConfirm, onCancel, confirmLabel = 'Confirm', title, tone = 'danger' }) => (
+  <Dialog
+    open
+    onClose={onCancel}
+    size="sm"
+    title={title ?? 'Are you sure?'}
+    icon={tone === 'danger' ? <AlertTriangle className="w-4 h-4" /> : <CheckCheck className="w-4 h-4" />}
+    iconTone={tone === 'danger' ? 'danger' : 'accent'}
+    footer={
+      <>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} data-autofocus>{confirmLabel}</Button>
+      </>
+    }
+  >
+    <p className="text-sm text-fg-muted leading-relaxed">{message}</p>
+  </Dialog>
 );
 
 export default ConfirmDialog;
