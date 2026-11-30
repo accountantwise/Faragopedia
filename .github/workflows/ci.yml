@@ -68,5 +68,7 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         run: npm install
+      - name: UI guard (roadmap 11 part D)
+        run: npm run check:ui
       - name: Build
         run: npm run build

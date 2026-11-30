@@ -47,6 +47,13 @@ were typography, weight, shape and component consistency:
   not in the production bundle.
 - **Motion:** default transition 150ms; `prefers-reduced-motion` turns
   transitions and animations off.
+- **Guard (added with roadmap 11 part D):** `npm run check:ui`
+  (`frontend/scripts/check-ui.mjs`) runs in CI before the build. It fails on
+  `font-bold`, tiny arbitrary text sizes (`text-[8px]`–`text-[11px]`), and,
+  outside `components/ui/`, a raw `<button>` without `focus-ring` or with
+  `rounded-xl`/`2xl`. Raw buttons are still allowed for rows, chips and cards
+  that `Button`/`IconButton` don't fit; they just need a visible keyboard
+  focus. A deliberate exception takes a `ui-guard-ignore` comment with a reason.
 
 ## Consequences
 

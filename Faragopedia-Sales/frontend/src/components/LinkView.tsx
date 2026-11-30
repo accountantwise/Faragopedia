@@ -450,7 +450,7 @@ const LinkView: React.FC = () => {
                             onMouseLeave={() => setHoverId(null)}
                             onClick={(e) => handleChipClick(e, node.id)}
                             style={highlighted ? { borderColor: activeStroke } : undefined}
-                            className={`px-3 py-1.5 rounded-full border text-sm font-medium transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                            className={`px-3 py-1.5 focus-ring rounded-full border text-sm font-medium transition-all duration-200 cursor-pointer ${
                               isActive || isFocused
                                 ? 'bg-blue-50 dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
                                 : isConnected

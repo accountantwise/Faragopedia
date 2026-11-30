@@ -256,7 +256,7 @@ const WizardShell: React.FC<{ step: number; reconfigure: boolean; onCancel?: () 
             return (
               <li key={label} className="flex items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
                 {i > 0 && <span className="w-6 h-px bg-line" aria-hidden="true" />}
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-semibold tabular-nums ${
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums ${
                   state === 'todo' ? 'bg-surface-muted text-fg-subtle border border-line' : 'bg-accent text-white'
                 }`}>
                   {state === 'done' ? <Check className="w-3 h-3" aria-hidden="true" /> : n}

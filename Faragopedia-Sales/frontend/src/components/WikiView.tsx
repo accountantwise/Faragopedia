@@ -118,7 +118,7 @@ const EnumFrontmatterValue: React.FC<{
         <span role="listbox" className="absolute left-0 top-full mt-1 z-50 min-w-[140px] p-1 rounded-surface shadow-lg border border-line bg-surface-raised flex flex-col">
           <button
             onClick={() => select('')}
-            className="text-left px-2 h-7 rounded-control text-sm text-fg-subtle hover:bg-surface-muted"
+            className="focus-ring text-left px-2 h-7 rounded-control text-sm text-fg-subtle hover:bg-surface-muted"
           >
             —
           </button>
@@ -128,7 +128,7 @@ const EnumFrontmatterValue: React.FC<{
               onClick={() => select(opt)}
               role="option"
               aria-selected={opt === value}
-              className={`text-left px-2 h-7 rounded-control text-sm hover:bg-surface-muted ${opt === value ? 'text-accent-fg font-medium' : 'text-fg'}`}
+              className={`focus-ring text-left px-2 h-7 rounded-control text-sm hover:bg-surface-muted ${opt === value ? 'text-accent-fg font-medium' : 'text-fg'}`}
             >
               {opt}
             </button>
@@ -909,7 +909,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
     if (isLinked) {
       return (
         <button key={key} onClick={() => fetchPageContent(path)}
-          className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium">
+          className="focus-ring rounded-sm text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium">
           {displayText}
         </button>
       );
