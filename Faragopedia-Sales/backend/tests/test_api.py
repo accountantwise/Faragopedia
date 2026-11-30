@@ -72,6 +72,15 @@ def client(tmp_path):
         snapshot_id="20260420-143201",
         applied=[0],
     ))
+    mock_wm.review_status.return_value = {"status": "idle", "remaining": 0, "finding_count": 0}
+    mock_wm.review_estimate.return_value = {"model": "m", "changes": {"batches": 2, "tokens": 10, "cost": None},
+                                            "full": {"batches": 3, "tokens": 20, "cost": None},
+                                            "reviewed_before": True, "last_full_at": None, "max_tokens": 1}
+    mock_wm.review_start = AsyncMock(return_value={"status": "running", "total": 2})
+    mock_wm.review_resume = AsyncMock(side_effect=ValueError("There is no paused review to resume."))
+    mock_wm.review_pause.return_value = {"status": "paused"}
+    mock_wm.review_findings.return_value = []
+    mock_wm.review_dismiss = AsyncMock(return_value=1)
     mock_wm.list_snapshots.return_value = [
         Snapshot(id="20260420-143201", label="pre-lint 2026-04-20 14:32", created_at="2026-04-20T14:32:01", file_count=5)
     ]
@@ -228,6 +237,22 @@ def test_lint_fix_preview_and_apply(client):
     assert r.json()["snapshot_id"] == "20260420-143201" and r.json()["applied"] == [0]
     assert client.post("/api/lint/fix/apply", json={"edits": []}).status_code == 422
     assert client.post("/api/lint/fix/apply", json={"edits": [{"op": "nope", "page": "a.md"}]}).status_code == 422
+
+
+def test_review_endpoints(client):
+    from api.routes import _wiki_manager as mock_wm
+    assert client.get("/api/lint/review").json()["status"] == "idle"
+    assert client.get("/api/lint/review/estimate").json()["full"]["batches"] == 3
+    r = client.post("/api/lint/review/start", json={"mode": "changes"})
+    assert r.status_code == 200 and r.json()["status"] == "running"
+    mock_wm.review_start.assert_awaited_with("changes")
+    assert client.post("/api/lint/review/start", json={"mode": "everything"}).status_code == 422
+    mock_wm.review_start.side_effect = RuntimeError("A review is already running.")
+    assert client.post("/api/lint/review/start", json={"mode": "full"}).status_code == 409
+    assert client.post("/api/lint/review/resume").status_code == 400
+    assert client.post("/api/lint/review/pause").json()["status"] == "paused"
+    assert client.get("/api/lint/review/findings").json() == []
+    assert client.post("/api/lint/review/dismiss", json={"ids": ["abc"]}).json() == {"removed": 1}
 
 
 def test_list_snapshots_endpoint(client):
