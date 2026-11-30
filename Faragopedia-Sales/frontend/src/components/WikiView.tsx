@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import '../wiki-doc.css';
 import MDEditor from '@uiw/react-md-editor';
-import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles } from 'lucide-react';
+import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles, Info } from 'lucide-react';
 
 import ChatPanel from './ChatPanel';
 import ImportWikiModal from './ImportWikiModal';
@@ -1101,6 +1101,15 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
         })
     : [];
 
+  // Homepage "Recently updated": pages with a known change time that still exist.
+  const sectionOf: Record<string, string> = {};
+  Object.entries(pageTree).forEach(([section, pages]) => pages.forEach(p => { sectionOf[p] = section; }));
+  const recentPages = Object.entries(pagesMetadata)
+    .filter(([path, m]) => m.changed_at && sectionOf[path])
+    .sort((a, b) => (a[1].changed_at! < b[1].changed_at! ? 1 : -1))
+    .slice(0, 6)
+    .map(([path]) => ({ path, section: sectionOf[path] }));
+
   const openUnreadFilter = () => {
     const now = new Set(Object.values(pageTree).flat().filter(isUnread));
     setUnreadSnapshot(now);
@@ -1840,154 +1849,126 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
             </div>
             </>
           ) : (
-            <div className="flex flex-col items-center h-full text-center px-6 overflow-y-auto py-10">
-              <img
-                src={octopusMascot}
-                alt="Faragopedia"
-                className="w-48 h-48 sm:w-64 sm:h-64 mb-6 mt-auto shrink-0 drop-shadow-md dark:drop-shadow-none"
-              />
-
-              {totalPageCount === 0 ? (
-                <>
-                  <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-2">
-                    Welcome to your wiki
-                  </h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mb-8 leading-relaxed">
-                    Faragopedia turns your source documents into a structured, linked knowledge base.
-                    Import files or create a page to get started — the AI will help organize what you bring in.
+            <div>
+              <div className="max-w-2xl mx-auto px-1 sm:px-2 py-2 sm:py-6">
+                {/* Hero */}
+                <div className="flex flex-col items-center text-center">
+                  <img
+                    src={octopusMascot}
+                    alt=""
+                    className="w-32 h-32 sm:w-40 sm:h-40 mb-4 shrink-0 drop-shadow-md dark:drop-shadow-none"
+                  />
+                  <h1 className="text-2xl font-semibold text-fg tracking-tight">
+                    {totalPageCount === 0 ? 'Welcome to your wiki' : 'Welcome to Faragopedia'}
+                  </h1>
+                  <p className="text-sm text-fg-muted mt-2 max-w-md leading-relaxed">
+                    {totalPageCount === 0
+                      ? 'Faragopedia turns your source documents into a structured, linked knowledge base. Import files or create a page to get started.'
+                      : "Your team's structured, linked knowledge base. Every source document ingested here becomes a searchable, cross-referenced wiki page. Pick a page, or ask the AI chat about anything below."}
                   </p>
-                  <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
-                    <button
-                      onClick={() => setShowNewPageMenu(true)}
-                      className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-500 transition-colors shadow-sm"
-                    >
-                      <FilePlus className="w-4 h-4" />
-                      New Page
-                    </button>
-                    <button
-                      onClick={() => selectedFolder && setShowImportModal(true)}
-                      disabled={!selectedFolder}
+                </div>
+
+                {totalPageCount === 0 ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
+                    <Button variant="primary" icon={<FilePlus className="w-4 h-4" />} onClick={() => setShowNewPageMenu(true)}>New page</Button>
+                    <Button variant="secondary" icon={<Upload className="w-4 h-4" />} disabled={!selectedFolder}
                       title={selectedFolder ? 'Import markdown files' : 'Select a folder first'}
-                      className="flex items-center gap-2 px-4 py-2 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Upload className="w-4 h-4" />
-                      Import Pages
-                    </button>
+                      onClick={() => selectedFolder && setShowImportModal(true)}>Import pages</Button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-xl text-left">
-                    <div className="flex items-start gap-2.5">
-                      <Link2 className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Use <code className="text-gray-600 dark:text-gray-300">[[Page Name]]</code> to link pages together.
-                      </p>
+                ) : (
+                  <>
+                    {/* Simon's disclaimer (feedback #9) */}
+                    <div className="mt-6 flex gap-2.5 text-left text-xs text-amber-900 dark:text-amber-200/90 leading-relaxed border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 rounded-surface px-3 py-2.5">
+                      <Info className="w-4 h-4 shrink-0 mt-px text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <p>{HOMEPAGE_DISCLAIMER}</p>
                     </div>
-                    <div className="flex items-start gap-2.5">
-                      <Tags className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Tag pages to filter and organize as your wiki grows.
-                      </p>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <Sparkles className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Open the AI chat to ask questions about anything in your wiki.
-                      </p>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2 className="text-xl font-semibold text-gray-700 dark:text-gray-200 mb-2">
-                    Welcome to Faragopedia
-                  </h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mb-2 leading-relaxed">
-                    Your team's structured, linked knowledge base — every source document ingested here
-                    becomes a searchable, cross-referenced wiki page. Select a page from the list to view
-                    its content, or ask the AI chat a question about anything below.
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 max-w-md mb-4 leading-relaxed border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 rounded-lg px-3 py-2">
-                    {HOMEPAGE_DISCLAIMER}
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-600 mb-8">
-                    {totalPageCount} page{totalPageCount !== 1 ? 's' : ''} across{' '}
-                    {entityTypeCount} {entityTypeCount !== 1 ? 'sections' : 'section'}
-                    {totalUnreadCount > 0 && (
-                      <>
-                        {' · '}
-                        <button
-                          onClick={openUnreadFilter}
-                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
-                        >
-                          {totalUnreadCount} unread
-                        </button>
-                      </>
-                    )}
-                  </p>
 
-                  {sectionStats.length > 0 && (
-                    <table className="w-full max-w-md text-sm text-left mb-10 border-collapse">
-                      <thead>
-                        <tr className="border-b border-gray-100 dark:border-gray-800">
-                          <th className="py-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">Section</th>
-                          <th className="py-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider text-right">Pages</th>
-                          <th className="py-2 font-semibold text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider text-right">Unread</th>
-                        </tr>
-                      </thead>
-                      <tbody>
+                    {/* Sections */}
+                    <section className="mt-8" aria-labelledby="home-sections">
+                      <div className="flex items-baseline justify-between gap-2 mb-2">
+                        <h2 id="home-sections" className="text-sm font-semibold text-fg">Sections</h2>
+                        <p className="text-xs text-fg-muted tabular-nums">
+                          {totalPageCount} page{totalPageCount !== 1 ? 's' : ''} in {entityTypeCount} {entityTypeCount !== 1 ? 'sections' : 'section'}
+                          {totalUnreadCount > 0 && (
+                            <>
+                              {' · '}
+                              <button onClick={openUnreadFilter} className="focus-ring rounded-control text-accent-fg hover:underline font-medium">
+                                {totalUnreadCount} unread
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {sectionStats.map(stat => (
-                          <tr
+                          <button
                             key={stat.section}
                             onClick={() => openSection(stat.section)}
-                            className="border-b border-gray-50 dark:border-gray-800/60 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                            className="focus-ring text-left rounded-surface border border-line bg-surface px-3 py-2.5 hover:bg-surface-muted hover:border-fg-subtle/40 transition-colors"
                           >
-                            <td className="py-2 text-gray-700 dark:text-gray-300">
-                              <button
-                                type="button"
-                                onClick={e => { e.stopPropagation(); openSection(stat.section); }}
-                                className="focus-ring rounded-control text-left hover:text-accent-fg"
-                              >
-                                {stat.name}
-                              </button>
-                            </td>
-                            <td className="py-2 text-right text-gray-500 dark:text-gray-400">{stat.total}</td>
-                            <td className="py-2 text-right">
-                              {stat.unread > 0 ? (
-                                <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-500 text-white leading-none">
-                                  {stat.unread}
-                                </span>
-                              ) : (
-                                <span className="text-gray-300 dark:text-gray-600">—</span>
-                              )}
-                            </td>
-                          </tr>
+                            <span className="block text-sm font-medium text-fg truncate">{stat.name}</span>
+                            <span className="mt-1 flex items-center gap-1.5 text-xs text-fg-muted tabular-nums">
+                              {stat.total} page{stat.total !== 1 ? 's' : ''}
+                              {stat.unread > 0 && <Badge tone="solid">{stat.unread} unread</Badge>}
+                            </span>
+                          </button>
                         ))}
-                      </tbody>
-                    </table>
-                  )}
+                      </div>
+                    </section>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-xl text-left">
-                    <div className="flex items-start gap-2.5">
-                      <Link2 className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Use <code className="text-gray-600 dark:text-gray-300">[[Page Name]]</code> to link pages together.
-                      </p>
+                    {/* Recently updated: pages ingest or lint wrote, newest first */}
+                    {recentPages.length > 0 && (
+                      <section className="mt-8" aria-labelledby="home-recent">
+                        <div className="flex items-baseline justify-between gap-2 mb-2">
+                          <h2 id="home-recent" className="text-sm font-semibold text-fg">Recently updated</h2>
+                          {totalUnreadCount > 0 && (
+                            <button onClick={openUnreadFilter} className="focus-ring rounded-control text-xs text-accent-fg hover:underline font-medium">
+                              Show unread
+                            </button>
+                          )}
+                        </div>
+                        <ul className="rounded-surface border border-line divide-y divide-line overflow-hidden">
+                          {recentPages.map(({ path, section }) => {
+                            const meta = pagesMetadata[path];
+                            const unread = isUnread(path);
+                            return (
+                              <li key={path}>
+                                <button
+                                  onClick={() => fetchPageContent(path)}
+                                  className="focus-ring w-full text-left px-3 py-2.5 flex items-center gap-2.5 bg-surface hover:bg-surface-muted transition-colors"
+                                >
+                                  <UnreadDot show={unread} />
+                                  <span className="min-w-0 flex-1">
+                                    <span className={`block text-sm truncate ${unread ? 'font-semibold text-fg' : 'text-fg'}`}>{pageLabel(path)}</span>
+                                    <span className="block text-xs text-fg-subtle truncate">
+                                      {entityTypes[section]?.name || section} · {meta?.change === 'created' ? 'New' : 'Updated'}
+                                    </span>
+                                  </span>
+                                  <span className="text-xs text-fg-subtle tabular-nums shrink-0">{timeAgo(meta?.changed_at)}</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {/* Tips */}
+                <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
+                  {[
+                    { icon: <Link2 className="w-4 h-4" />, text: <>Use <code className="text-fg">[[Page Name]]</code> to link pages together.</> },
+                    { icon: <Tags className="w-4 h-4" />, text: <>Tag pages to filter and organise them as the wiki grows.</> },
+                    { icon: <Sparkles className="w-4 h-4" />, text: <>Open the AI chat to ask about anything in the wiki.</> },
+                  ].map((tip, i) => (
+                    <div key={i} className="flex items-start gap-2.5 rounded-surface bg-surface-muted/60 px-3 py-2.5">
+                      <span className="text-fg-subtle mt-0.5 shrink-0" aria-hidden="true">{tip.icon}</span>
+                      <p className="text-xs text-fg-muted leading-relaxed">{tip.text}</p>
                     </div>
-                    <div className="flex items-start gap-2.5">
-                      <Tags className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Tag pages to filter and organize as your wiki grows.
-                      </p>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <Sparkles className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-                        Open the AI chat to ask questions about anything in your wiki.
-                      </p>
-                    </div>
-                  </div>
-                </>
-              )}
-              <div className="mb-auto" />
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </div>
