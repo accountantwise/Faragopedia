@@ -23,6 +23,8 @@
     --color-danger-fg: 220 38 38;       /* red-600 */
   }
   .dark {
+    /* Native controls (radios, checkboxes, scrollbars, date pickers) in their dark style. */
+    color-scheme: dark;
     --color-accent: 37 99 235;          /* blue-600 */
     --color-accent-hover: 59 130 246;   /* blue-500 */
     --color-accent-soft: 21 34 69;      /* blue-900 at 30% over gray-900, as today's dark:bg-blue-900/30 */
@@ -61,3 +63,11 @@
     @apply outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-1 focus-visible:ring-offset-surface;
   }
 }
+
+/* Dialog and drawer entrances (ui/Dialog). Turned off by prefers-reduced-motion above. */
+@layer utilities {
+  .animate-dialog-in { animation: dialog-in 140ms ease-out; }
+  .animate-drawer-in { animation: drawer-in 200ms ease-out; }
+}
+@keyframes dialog-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }

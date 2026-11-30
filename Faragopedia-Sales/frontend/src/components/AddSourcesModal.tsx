@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { X, Upload, FileText, Loader2, Search as SearchIcon } from 'lucide-react';
+import { X, Upload, FileText, Loader2, Search as SearchIcon, Link2, ClipboardPaste, Plus } from 'lucide-react';
+import { Dialog } from './ui';
 import { API_BASE } from '../config';
 import { useOperationToasts } from '../OperationToastContext';
 
@@ -203,39 +204,39 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg flex flex-col" style={{ maxHeight: '90vh' }}>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-0">
-          <h2 className="text-lg font-semibold text-gray-900">Add Sources</h2>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600 rounded-md hover:bg-gray-100 transition-colors">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex border-b border-gray-200 mx-6 mt-4">
-          {(['files', 'url', 'paste', 'search'] as Tab[]).map(tab => (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title="Add sources"
+      description="Documents, web pages or text for the AI to build wiki pages from."
+      icon={<Plus className="w-4 h-4" />}
+      bodyClassName="flex flex-col"
+    >
+        <div className="flex gap-1 border-b border-line -mx-5 px-5 mb-5 overflow-x-auto" role="tablist">
+          {([
+            ['files', 'Files', <Upload key="i" className="w-4 h-4" />],
+            ['url', 'Web page', <Link2 key="i" className="w-4 h-4" />],
+            ['paste', 'Paste text', <ClipboardPaste key="i" className="w-4 h-4" />],
+            ['search', 'Web search', <SearchIcon key="i" className="w-4 h-4" />],
+          ] as [Tab, string, React.ReactNode][]).map(([tab, label, icon]) => (
             <button
               key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
               onClick={() => switchTab(tab)}
-              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === tab
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              className={`focus-ring inline-flex items-center gap-1.5 px-3 h-9 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${
+                activeTab === tab ? 'border-accent text-accent-fg' : 'border-transparent text-fg-muted hover:text-fg'
               }`}
             >
-              {tab === 'files' ? '📁 Files' : tab === 'url' ? '🔗 URL' : tab === 'paste' ? '📋 Paste Text' : '🔍 Search'}
+              {icon}{label}
             </button>
           ))}
         </div>
-
-        {/* Body */}
-        <div className="px-6 py-5 flex flex-col flex-1 min-h-0">
+        <div className="flex flex-col flex-1 min-h-0">
 
           {error && (
-            <div className="mb-4 px-3 py-2 bg-red-50 border border-red-200 rounded-md text-sm text-red-700 shrink-0">
+            <div className="mb-4 px-3 py-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/40 rounded-control text-sm text-red-700 dark:text-red-400 shrink-0">
               {error}
             </div>
           )}
@@ -248,25 +249,25 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className={`shrink-0 border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+                className={`shrink-0 border-2 border-dashed rounded-surface p-8 text-center cursor-pointer transition-colors ${
                   isDragging
-                    ? 'border-blue-400 bg-blue-50'
-                    : 'border-gray-300 hover:border-gray-400 bg-gray-50'
+                    ? 'border-accent bg-accent-soft'
+                    : 'border-line hover:border-fg-subtle bg-surface-muted'
                 }`}
               >
-                <Upload className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-                <p className="text-sm font-medium text-gray-600">Drop files here or click to browse</p>
-                <p className="text-xs text-gray-400 mt-1">PDF, TXT, MD, DOCX and more</p>
+                <Upload className="w-6 h-6 mx-auto mb-2 text-fg-subtle" aria-hidden="true" />
+                <p className="text-sm font-medium text-fg-muted">Drop files here or click to browse</p>
+                <p className="text-xs text-fg-subtle mt-1">PDF, TXT, MD, DOCX and more</p>
                 <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileSelect} />
               </div>
 
               {selectedFiles.length > 0 && (
                 <ul className="mt-3 space-y-1 overflow-y-auto" style={{ maxHeight: '40vh' }}>
                   {selectedFiles.map((file, i) => (
-                    <li key={i} className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-md text-sm text-gray-700">
-                      <FileText className="w-4 h-4 text-gray-400 shrink-0" />
+                    <li key={i} className="flex items-center gap-2 px-3 py-1.5 bg-surface-muted rounded-control text-sm text-fg">
+                      <FileText className="w-4 h-4 text-fg-subtle shrink-0" />
                       <span className="truncate flex-1">{file.name}</span>
-                      <button onClick={() => removeFile(i)} className="text-gray-400 hover:text-red-500 ml-auto transition-colors">
+                      <button onClick={() => removeFile(i)} aria-label={`Remove ${file.name}`} className="focus-ring rounded-control text-fg-subtle hover:text-red-500 ml-auto transition-colors">
                         <X className="w-4 h-4" />
                       </button>
                     </li>
@@ -277,11 +278,11 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handleFilesSubmit}
                 disabled={selectedFiles.length === 0 || uploading}
-                className="mt-4 shrink-0 w-full py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 shrink-0 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {uploading
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading...</>
-                  : `Upload ${selectedFiles.length > 0 ? selectedFiles.length + ' ' : ''}File${selectedFiles.length !== 1 ? 's' : ''}`
+                  ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</>
+                  : `Upload ${selectedFiles.length > 0 ? selectedFiles.length + ' ' : ''}file${selectedFiles.length !== 1 ? 's' : ''}`
                 }
               </button>
             </div>
@@ -294,19 +295,19 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
                 value={urlText}
                 onChange={e => setUrlText(e.target.value)}
                 placeholder={"https://example.com\nhttps://another-site.com\n\nOne URL per line"}
-                className="w-full h-28 px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono text-gray-700 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-28 px-3 py-2 border border-line rounded-control text-sm font-mono text-fg resize-none bg-surface focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
               />
-              <p className="text-xs text-gray-400 mt-1 mb-4">
+              <p className="text-xs text-fg-subtle mt-1 mb-4">
                 Each URL will be crawled and analyzed. Sources appear in the list when ready (~30–60s).
               </p>
               <button
                 onClick={handleUrlSubmit}
                 disabled={!urlText.trim() || crawling}
-                className="w-full py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {crawling
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Crawl started — closing</>
-                  : 'Start Crawl'
+                  : 'Add web pages'
                 }
               </button>
             </div>
@@ -316,27 +317,27 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
           {activeTab === 'paste' && (
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <label className="text-xs text-gray-500 whitespace-nowrap">Name (optional):</label>
+                <label className="text-xs text-fg-muted whitespace-nowrap">Name (optional):</label>
                 <input
                   type="text"
                   value={pasteName}
                   onChange={e => setPasteName(e.target.value)}
                   placeholder="Auto-generated if left blank"
-                  className="flex-1 px-3 py-1.5 border border-gray-200 rounded-md text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 px-3 py-1.5 border border-line rounded-control text-sm text-fg bg-surface focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
                 />
               </div>
               <textarea
                 value={pasteContent}
                 onChange={e => setPasteContent(e.target.value)}
-                placeholder="Paste your text here..."
-                className="w-full h-36 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Paste your text here…"
+                className="w-full h-36 px-3 py-2 border border-line rounded-control text-sm text-fg resize-none bg-surface focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
               />
               <button
                 onClick={handlePasteSubmit}
                 disabled={!pasteContent.trim() || saving}
-                className="mt-4 w-full py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
-                {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</> : 'Save as Source'}
+                {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : 'Save as source'}
               </button>
             </div>
           )}
@@ -352,38 +353,38 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
                   onKeyDown={e => { if (e.key === 'Enter') handleSearchSubmit(); }}
                   placeholder="Search the web…"
                   disabled={searching}
-                  className="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  className="flex-1 px-3 py-2 border border-line rounded-control text-sm text-fg bg-surface focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent disabled:opacity-50"
                 />
                 <button
                   onClick={handleSearchSubmit}
                   disabled={!searchQuery.trim() || searching}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                  className="px-4 h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
                 >
                   {searching
                     ? <Loader2 className="w-4 h-4 animate-spin" />
                     : <><SearchIcon className="w-4 h-4" /> Search</>}
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mt-1 mb-3">Brave Search · up to 10 results per query.</p>
+              <p className="text-xs text-fg-subtle mt-1 mb-3">Brave Search · up to 10 results per query.</p>
 
               {searchPerformed && searchResults.length === 0 && !searching && (
-                <p className="text-sm text-gray-500 italic py-4 text-center">No results for "{searchQuery}".</p>
+                <p className="text-sm text-fg-muted italic py-4 text-center">No results for "{searchQuery}".</p>
               )}
 
               {searchResults.length > 0 && (
                 <>
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-2">
+                  <p className="text-xs font-medium text-fg-muted mb-2 tabular-nums">
                     {selectedUrls.size} of {searchResults.length} results selected
                   </p>
-                  <ul className="border border-gray-200 rounded-lg overflow-y-auto" style={{ maxHeight: '40vh' }}>
+                  <ul className="border border-line rounded-control overflow-y-auto" style={{ maxHeight: '40vh' }}>
                     {searchResults.map(r => {
                       const checked = selectedUrls.has(r.url);
                       return (
                         <li
                           key={r.url}
                           onClick={() => toggleUrlSelection(r.url)}
-                          className={`flex gap-2.5 p-3 border-b border-gray-100 last:border-b-0 cursor-pointer transition-colors ${
-                            checked ? 'bg-blue-50' : 'hover:bg-gray-50'
+                          className={`flex gap-2.5 p-3 border-b border-line last:border-b-0 cursor-pointer transition-colors ${
+                            checked ? 'bg-accent-soft' : 'hover:bg-surface-muted'
                           }`}
                         >
                           <input
@@ -399,12 +400,12 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={e => e.stopPropagation()}
-                              className="text-sm font-medium text-blue-700 underline hover:text-blue-800 block leading-tight break-words"
+                              className="text-sm font-medium text-accent-fg underline hover:underline block leading-tight break-words"
                             >
                               {r.title}
                             </a>
-                            <div className="text-xs text-emerald-700 mt-0.5 truncate">{r.url}</div>
-                            <p className="text-xs text-gray-600 mt-1 leading-snug">{r.snippet}</p>
+                            <div className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">{r.url}</div>
+                            <p className="text-xs text-fg-muted mt-1 leading-snug">{r.snippet}</p>
                           </div>
                         </li>
                       );
@@ -416,18 +417,17 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handleIngestSelected}
                 disabled={selectedUrls.size === 0 || ingesting}
-                className="mt-4 shrink-0 w-full py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 shrink-0 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {ingesting
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Crawl started — closing</>
-                  : `Add ${selectedUrls.size > 0 ? selectedUrls.size + ' ' : ''}Selected Source${selectedUrls.size !== 1 ? 's' : ''}`}
+                  : `Add ${selectedUrls.size > 0 ? selectedUrls.size + ' ' : ''}selected source${selectedUrls.size !== 1 ? 's' : ''}`}
               </button>
             </div>
           )}
 
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
 

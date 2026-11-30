@@ -818,7 +818,8 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
 
       {showConfirm && (
         <ConfirmDialog
-          message={`Archive ${selectedItems.size} source${selectedItems.size === 1 ? '' : 's'}? This can be undone from the Archive view.`}
+          title={`Archive ${selectedItems.size} source${selectedItems.size === 1 ? '' : 's'}?`}
+          message="You can restore them from the Archive view."
           confirmLabel="Archive"
           onConfirm={handleBulkArchive}
           onCancel={() => setShowConfirm(false)}
