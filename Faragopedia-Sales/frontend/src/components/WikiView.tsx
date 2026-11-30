@@ -10,7 +10,7 @@ import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
 import { formatPageName } from '../utils/formatPageName';
-import { Fab } from './ui';
+import { Fab, Button, IconButton, Badge, Input } from './ui';
 import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
 import ErrorToast from './ErrorToast';
@@ -1064,6 +1064,13 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
   const isUnread = (path: string) => pagesMetadata[path]?.read === false;
 
+  // Display names: the page's real title from the search index ("Harbour & Pine"),
+  // falling back to the filename ("harbour and pine") before the index loads.
+  const titleByPath: Record<string, string> = {};
+  searchIndex?.pages.forEach(pg => { if (pg.title) titleByPath[pg.path] = pg.title; });
+  const pageLabel = (path: string) =>
+    titleByPath[path] || (path.split('/').pop() || path).replace(/\.md$/, '').replace(/[-_]/g, ' ');
+
   // Rows for the Unread list: pages that are unread now, plus any opened since the filter
   // was turned on. Only pages still in the tree (deleted pages can linger in metadata).
   const unreadList: Array<{ path: string; section: string; sectionName: string }> = showUnreadOnly
@@ -1076,7 +1083,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           const ta = pagesMetadata[a.path]?.changed_at || '';
           const tb = pagesMetadata[b.path]?.changed_at || '';
           if (ta !== tb) return ta < tb ? 1 : -1;
-          return formatPageName(a.path).localeCompare(formatPageName(b.path));
+          return a.path.localeCompare(b.path);
         })
     : [];
 
@@ -1138,27 +1145,31 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   return (
     <div className="flex flex-col h-full relative">
       {/* Search bar — full width above sidebar+content */}
-      <div className="border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-2 flex items-center gap-3">
-        <Search className="w-4 h-4 text-gray-400 shrink-0" />
+      <div className="border-b border-line bg-surface px-4 h-11 flex items-center gap-3">
+        <Search className="w-4 h-4 text-fg-subtle shrink-0" aria-hidden="true" />
         <input
-          type="text"
+          type="search"
           value={searchQuery}
           onChange={e => { setSearchQuery(e.target.value); setTagFilter([]); }}
           placeholder="Search wiki pages…"
-          className="flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none"
+          aria-label="Search wiki pages"
+          className="flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle outline-none [&::-webkit-search-cancel-button]:hidden"
         />
-        {searchQuery && (
-          <button onClick={() => { setSearchQuery(''); setTagFilter([]); }}
-                  className="text-gray-500 hover:text-gray-300">
-            <X className="w-4 h-4" />
-          </button>
-        )}
-        {searchIndex && (
-          <span className="text-xs text-gray-500 shrink-0">
-            {searchResults ? `${searchResults.length} result${searchResults.length !== 1 ? 's' : ''}` : ''}
+        {searchIndex && searchResults && (
+          <span className="text-xs text-fg-muted shrink-0 tabular-nums" aria-live="polite">
+            {`${searchResults.length} result${searchResults.length !== 1 ? 's' : ''}`}
           </span>
         )}
-        {!searchIndex && <span className="text-xs text-gray-500">Search unavailable</span>}
+        {searchQuery && (
+          <IconButton
+            label="Clear search"
+            size="sm"
+            tooltip={false}
+            onClick={() => { setSearchQuery(''); setTagFilter([]); }}
+            icon={<X className="w-4 h-4" />}
+          />
+        )}
+        {!searchIndex && <span className="text-xs text-fg-muted">Search unavailable</span>}
       </div>
       <div className="flex flex-1 min-h-0 relative">
       {/* Sidebar - Page List */}
@@ -1166,104 +1177,72 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
         className={`border-r dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col flex-shrink-0 ${!isDesktop && !showMobileList ? 'hidden' : 'flex'} ${!isDesktop ? 'w-full' : ''}`}
         style={isDesktop ? { width: sidebarWidth } : undefined}
       >
-        <div className="p-4 border-b border-gray-50 dark:border-gray-800 flex-shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Pages</h2>
-            <div className="flex items-center space-x-1">
-              {!isDesktop && (
-                <button
-                  onClick={() => { setSelectedPage(null); setContent(null); setShowMobileList(false); }}
-                  className="p-1.5 bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                  title="Wiki overview"
-                >
-                  <FileText className="w-4 h-4" />
-                </button>
+        <div className="px-4 h-14 border-b border-line flex-shrink-0 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-fg">Pages</h2>
+          <div className="flex items-center gap-0.5">
+            {!isDesktop && (
+              <IconButton
+                label="Wiki overview"
+                onClick={() => { setSelectedPage(null); setContent(null); setShowMobileList(false); }}
+                icon={<FileText className="w-4 h-4" />}
+              />
+            )}
+            <IconButton
+              label="New folder"
+              onClick={() => setShowNewFolderDialog(true)}
+              icon={<FolderPlus className="w-4 h-4" />}
+            />
+            <IconButton
+              label={selectedFolder ? `Import markdown into ${entityTypes[selectedFolder]?.name || selectedFolder}` : 'Import markdown (select a folder first)'}
+              disabled={!selectedFolder}
+              onClick={() => setShowImportModal(true)}
+              icon={<Upload className="w-4 h-4" />}
+            />
+            <div className="relative">
+              <IconButton
+                label="New page"
+                variant="accent"
+                loading={isCreating}
+                aria-haspopup="menu"
+                aria-expanded={showNewPageMenu}
+                onClick={() => setShowNewPageMenu(prev => !prev)}
+                icon={<FilePlus className="w-4 h-4" />}
+              />
+              {showNewPageMenu && (
+                <div role="menu" className="absolute right-0 mt-1 w-48 p-1 bg-surface-raised rounded-surface shadow-lg border border-line z-20">
+                  <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-fg-muted">New page in…</p>
+                  {Object.entries(entityTypes).map(([type, data]) => (
+                    <button
+                      key={type}
+                      role="menuitem"
+                      onClick={() => handleNewPage(type)}
+                      className="focus-ring w-full text-left px-2 h-8 rounded-control text-sm text-fg hover:bg-surface-muted transition-colors"
+                    >
+                      {data.name || type}
+                    </button>
+                  ))}
+                </div>
               )}
-              <button
-                onClick={() => setShowNewFolderDialog(true)}
-                className="p-1.5 bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-                title="New Folder"
-              >
-                <FolderPlus className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setShowImportModal(true)}
-                disabled={!selectedFolder}
-                className="p-1.5 bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                title={selectedFolder ? `Import markdown files into ${selectedFolder}` : 'Select a folder first'}
-              >
-                <Upload className="w-4 h-4" />
-              </button>
-              <div className="relative">
-                <button
-                  onClick={() => setShowNewPageMenu(prev => !prev)}
-                  disabled={isCreating}
-                  className="p-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors disabled:opacity-50"
-                  title="New Page"
-                >
-                  {isCreating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus className="w-4 h-4" />}
-                </button>
-                {showNewPageMenu && (
-                  <div className="absolute right-0 mt-1 w-44 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-100 dark:border-gray-700 z-20 overflow-hidden">
-                    {Object.entries(entityTypes).map(([type, data]) => (
-                      <button
-                        key={type}
-                        onClick={() => handleNewPage(type)}
-                        className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/50 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
-                      >
-                        {data.name || type}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
 
         {/* Bulk Action Toolbar - Now Sticky at Top */}
         {(selectedPages.size > 0 || isBulkMode) && (
-          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 rounded-xl p-3 mb-2 shadow-sm animate-in slide-in-from-top-2 duration-300 mx-4">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{selectedPages.size} Selected</span>
-              <button 
-                onClick={clearPageSelection} 
-                className="text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full"
-                title="Clear selection"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={selectAllPages}
-                className="w-full text-[10px] py-1 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition-all font-medium uppercase tracking-tight"
-              >
-                Select {searchResults ? 'matching' : 'all'}
-              </button>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => setShowBulkMoveDialog(true)}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 shadow-sm transition-all font-bold"
-                >
-                  <MoveRight className="w-3.5 h-3.5" />
-                  Move
-                </button>
-                <button
-                  onClick={handleBulkDownloadPages}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-500 shadow-sm transition-all font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download
-                </button>
-                <button
-                  onClick={() => setShowConfirm(true)}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-red-600 text-white rounded-lg hover:bg-red-500 shadow-sm transition-all font-bold"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Archive
-                </button>
+          <div className="bg-surface-raised border border-line rounded-surface p-2 mt-2 mx-3 shadow-sm">
+            <div className="flex items-center justify-between mb-2 pl-1">
+              <span className="text-ui font-medium text-fg tabular-nums" aria-live="polite">{selectedPages.size} selected</span>
+              <div className="flex items-center gap-1">
+                <Button size="sm" variant="ghost" onClick={selectAllPages}>
+                  Select {searchResults ? 'matching' : 'all'}
+                </Button>
+                <IconButton label="Clear selection" size="sm" tooltip={false} onClick={clearPageSelection} icon={<X className="w-4 h-4" />} />
               </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <Button size="sm" variant="primary" onClick={() => setShowBulkMoveDialog(true)} icon={<MoveRight className="w-3.5 h-3.5" />}>Move</Button>
+              <Button size="sm" variant="secondary" onClick={handleBulkDownloadPages} icon={<Download className="w-3.5 h-3.5" />}>Download</Button>
+              <Button size="sm" variant="danger" onClick={() => setShowConfirm(true)} icon={<Trash2 className="w-3.5 h-3.5" />}>Archive</Button>
             </div>
           </div>
         )}
@@ -1274,8 +1253,8 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           <div className="flex flex-col">
             {/* Tag filter row */}
             {resultTags.length > 0 && (
-              <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
-                <span className="text-xs text-gray-500 dark:text-gray-400 self-center mr-1">Filter:</span>
+              <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-line bg-surface-muted/50">
+                <span className="text-xs text-fg-muted self-center mr-1">Filter by tag</span>
                 {resultTags.map(tag => (
                   <button
                     key={tag}
@@ -1284,10 +1263,11 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                         prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
                       )
                     }
-                    className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+                    aria-pressed={tagFilter.includes(tag)}
+                    className={`focus-ring text-xs font-medium h-6 px-2 rounded-control border transition-colors ${
                       tagFilter.includes(tag)
-                        ? 'bg-blue-600 border-blue-500 text-white'
-                        : 'bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-500'
+                        ? 'bg-accent border-accent text-white'
+                        : 'bg-surface border-line text-fg-muted hover:text-fg hover:border-fg-subtle'
                     }`}
                   >
                     {tagFilter.includes(tag) ? `${tag} ×` : tag}
@@ -1298,16 +1278,16 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
             {/* Results list */}
             <div className="divide-y divide-gray-50/50 dark:divide-gray-800/50">
               {searchResults.length === 0 ? (
-                <p className="text-sm text-gray-500 dark:text-gray-400 p-4">No pages match.</p>
+                <p className="text-sm text-fg-muted px-4 py-6">No pages match.</p>
               ) : (
                 searchResults.map(entry => (
                   <div 
                     key={entry.path}
-                    className="group flex items-center px-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors border-b border-gray-50 dark:border-gray-800"
+                    className="group flex items-start px-3 hover:bg-surface-muted transition-colors"
                     onMouseEnter={() => setHoveredPage(entry.path)}
                     onMouseLeave={() => setHoveredPage(null)}
                   >
-                    <div className="w-6 shrink-0 flex justify-start items-start pt-3">
+                    <div className="w-6 shrink-0 flex justify-start items-start pt-3.5">
                       {(hoveredPage === entry.path || selectedPages.size > 0 || isBulkMode) && (
                         <input
                           type="checkbox"
@@ -1320,27 +1300,23 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                     </div>
                     <button
                       onClick={() => { fetchPageContent(entry.path); setSearchQuery(''); setTagFilter([]); }}
-                      className="flex-1 text-left py-3 min-w-0 pr-2"
+                      className="focus-ring flex-1 text-left py-2.5 min-w-0 pr-1 rounded-control"
                     >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="flex items-center gap-2 min-w-0 mr-2">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="flex items-center gap-2 min-w-0">
                           <UnreadDot show={isUnread(entry.path) && selectedPage !== entry.path} />
-                          <span className="text-sm font-bold text-gray-900 dark:text-gray-100 leading-tight truncate">
+                          <span className={`text-sm text-fg leading-tight truncate ${isUnread(entry.path) && selectedPage !== entry.path ? 'font-semibold' : 'font-medium'}`}>
                             {highlightMatch(entry.title, searchQuery)}
                           </span>
                         </span>
-                        <span className="text-[10px] bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider shrink-0">{entry.entity_type}</span>
+                        <Badge>{(t => t.charAt(0).toUpperCase() + t.slice(1))(entityTypes[entry.entity_type]?.singular || entry.entity_type)}</Badge>
                       </div>
                       {entry.tags.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-1.5">
-                          {entry.tags.map(t => (
-                            <span key={t} className="text-[10px] px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800 font-medium whitespace-nowrap">
-                              {t}
-                            </span>
-                          ))}
+                        <div className="flex flex-wrap gap-1 mb-1">
+                          {entry.tags.map(t => <Badge key={t} tone="accent">{t}</Badge>)}
                         </div>
                       )}
-                      <p className="text-xs text-gray-400 dark:text-gray-500 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-fg-muted line-clamp-2 leading-relaxed">
                         {highlightMatch(entry.content_preview, searchQuery)}
                       </p>
                     </button>
@@ -1352,11 +1328,11 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
         ) : (
           <>
         {(totalUnreadCount > 0 || showUnreadOnly) && (
-          <div className="flex items-center justify-between gap-2 px-4 pb-2">
+          <div className="flex items-center justify-between gap-2 px-3 pb-1">
             <button
               onClick={showUnreadOnly ? closeUnreadFilter : openUnreadFilter}
               aria-pressed={showUnreadOnly}
-              className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+              className={`focus-ring inline-flex items-center gap-2 h-7 px-2.5 rounded-control text-xs font-medium tabular-nums transition-colors ${
                 showUnreadOnly
                   ? 'bg-blue-600 text-white hover:bg-blue-500'
                   : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
@@ -1368,21 +1344,18 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
               {showUnreadOnly && <X className="w-3.5 h-3.5" aria-hidden="true" />}
             </button>
             {showUnreadOnly && totalUnreadCount > 0 && (
-              <button
-                onClick={() => (totalUnreadCount > 20 ? setShowMarkAllConfirm(true) : handleMarkAllRead())}
-                className="text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
-              >
+              <Button size="sm" variant="ghost" onClick={() => (totalUnreadCount > 20 ? setShowMarkAllConfirm(true) : handleMarkAllRead())}>
                 Mark all read
-              </button>
+              </Button>
             )}
           </div>
         )}
         {/* Unread list, or the collapsible tree */}
         {showUnreadOnly ? (
           unreadList.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-gray-500 dark:text-gray-400">You're all caught up.</p>
+            <p className="px-4 py-6 text-sm text-fg-muted">You're all caught up.</p>
           ) : (
-            <ul className="px-2 space-y-0.5">
+            <ul className="px-2 pt-1 space-y-px">
               {unreadList.map(({ path, sectionName }) => {
                 const meta = pagesMetadata[path];
                 const unread = isUnread(path) && selectedPage !== path;
@@ -1390,18 +1363,18 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                   <li key={path}>
                     <button
                       onClick={() => fetchPageContent(path)}
-                      className={`w-full text-left px-2 py-2 rounded-lg text-sm transition-colors flex items-start gap-2.5 ${
+                      className={`focus-ring w-full text-left px-2 py-1.5 rounded-control text-sm transition-colors flex items-start gap-2.5 ${
                         selectedPage === path
-                          ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
-                          : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                          ? 'bg-accent-soft text-accent-fg'
+                          : 'hover:bg-surface-muted text-fg'
                       }`}
                     >
                       <span className="pt-1.5"><UnreadDot show={unread} /></span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate leading-tight ${unread ? 'font-semibold text-gray-900 dark:text-white' : ''}`}>
-                          {formatPageName(path).replace(/-/g, ' ')}
+                        <span className={`block truncate leading-5 ${unread ? 'font-semibold' : ''}`}>
+                          {pageLabel(path)}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500">
+                        <span className="flex items-center gap-1.5 text-xs text-fg-subtle">
                           <span className="truncate">{sectionName}</span>
                           <span aria-hidden="true">·</span>
                           <span className={meta?.change === 'created' ? 'text-green-600 dark:text-green-400' : ''}>
@@ -1422,19 +1395,20 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
             </ul>
           )
         ) : Object.keys(entityTypes).length === 0 ? (
-          <p className="text-gray-500 text-sm">No pages found. Ingest some data first!</p>
+          <p className="px-4 py-6 text-sm text-fg-muted">No pages yet. Add a source and ingest it to create pages.</p>
         ) : (
-          <div className="space-y-1">
+          <div className="px-2 pt-1 space-y-px">
             <button
               onClick={() => fetchPageContent('_meta/index.md')}
-              className={`w-full text-left px-2 py-2 rounded-lg text-sm transition-colors flex items-center gap-2 ${
+              aria-current={selectedPage === '_meta/index.md' ? 'page' : undefined}
+              className={`focus-ring w-full text-left px-2 h-8 rounded-control text-ui font-medium transition-colors flex items-center gap-2 ${
                 selectedPage === '_meta/index.md'
-                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold'
-                  : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400'
+                  ? 'bg-accent-soft text-accent-fg'
+                  : 'hover:bg-surface-muted text-fg-muted hover:text-fg'
               }`}
             >
-              <List className="w-3.5 h-3.5 shrink-0" />
-              <span className="text-xs font-semibold uppercase tracking-wider">Index</span>
+              <List className="w-4 h-4 shrink-0" aria-hidden="true" />
+              Index
             </button>
             {Object.entries(entityTypes).map(([section, typeData]) => {
               const sectionPages = pageTree[section] || [];
@@ -1443,63 +1417,61 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
               ).length;
               return (
                 <div key={section} id={`wiki-section-${section}`} className="scroll-mt-2">
-                  <div className="flex items-center group">
+                  <div className="flex items-center group/section mt-1">
                     <button
                       onClick={() => { toggleSection(section); setSelectedFolder(section) }}
-                      className={`flex-1 text-left px-2 py-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wider rounded-md transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 ${
-                        selectedFolder === section
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-gray-400 dark:text-gray-500'
+                      aria-expanded={!!expandedSections[section]}
+                      className={`focus-ring flex-1 min-w-0 text-left px-2 h-8 flex items-center gap-1.5 text-ui font-medium rounded-control transition-colors hover:bg-surface-muted ${
+                        selectedFolder === section ? 'text-fg' : 'text-fg-muted hover:text-fg'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5">
-                        {typeData.name || section}
-                        {unreadCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-500 text-white leading-none">
-                            {unreadCount}
-                          </span>
-                        )}
+                      <ChevronRight className={`w-4 h-4 shrink-0 text-fg-subtle transition-transform ${expandedSections[section] ? 'rotate-90' : ''}`} aria-hidden="true" />
+                      <span className="truncate">{typeData.name || section}</span>
+                      <span className="ml-auto flex items-center gap-1.5 shrink-0">
+                        {unreadCount > 0 && <Badge tone="solid" title={`${unreadCount} unread`}>{unreadCount}</Badge>}
+                        <span className="text-xs font-normal text-fg-subtle tabular-nums">{sectionPages.length}</span>
                       </span>
-                      <ChevronRight className={`w-3 h-3 transition-transform duration-150 ${expandedSections[section] ? 'rotate-90' : ''}`} />
                     </button>
-                    <div className="hidden group-hover:flex items-center space-x-0.5 mr-1">
-                      <button
+                    <div className="flex items-center opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <IconButton
+                        label={`Rename ${typeData.name || section}`}
+                        size="sm"
+                        tooltip={false}
                         onClick={() => { setRenamingFolder(section); setRenameFolderValue(section); }}
-                        className="p-0.5 text-gray-300 hover:text-gray-500 rounded"
-                        title="Rename folder"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </button>
-                      <button
+                        icon={<Pencil className="w-3.5 h-3.5" />}
+                      />
+                      <IconButton
+                        label={`Delete ${typeData.name || section}`}
+                        size="sm"
+                        variant="danger"
+                        tooltip={false}
                         onClick={() => handleDeleteFolder(section)}
-                        className="p-0.5 text-gray-300 hover:text-red-500 rounded"
-                        title="Delete folder"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                        icon={<Trash2 className="w-3.5 h-3.5" />}
+                      />
                     </div>
                   </div>
 
                   {/* Inline rename input */}
                   {renamingFolder === section && (
-                    <div className="flex items-center px-2 py-1 space-x-1">
-                      <input
+                    <div className="flex items-center gap-1 px-2 py-1">
+                      <Input
                         autoFocus
+                        aria-label="Folder name"
                         value={renameFolderValue}
                         onChange={e => setRenameFolderValue(e.target.value)}
                         onKeyDown={e => {
                           if (e.key === 'Enter') handleRenameFolder(section);
                           if (e.key === 'Escape') setRenamingFolder(null);
                         }}
-                        className="flex-1 text-xs border dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded px-2 py-1"
+                        className="h-7 text-ui"
                       />
-                      <button onClick={() => handleRenameFolder(section)} className="text-xs text-blue-600">Save</button>
-                      <button onClick={() => setRenamingFolder(null)} className="text-xs text-gray-400">Cancel</button>
+                      <Button size="sm" variant="primary" onClick={() => handleRenameFolder(section)}>Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setRenamingFolder(null)}>Cancel</Button>
                     </div>
                   )}
 
                   {expandedSections[section] && sectionPages.length > 0 && (
-                    <ul className="ml-1 space-y-0.5 mb-1">
+                    <ul className="space-y-px mb-1">
                       {sectionPages.map(pagePath => (
                         <li
                           key={pagePath}
@@ -1511,47 +1483,49 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                             {(hoveredPage === pagePath || selectedPages.size > 0 || isBulkMode) && (
                               <input
                                 type="checkbox"
+                                aria-label={`Select ${pageLabel(pagePath)}`}
                                 checked={selectedPages.has(pagePath)}
                                 onChange={() => togglePageSelection(pagePath)}
                                 onClick={e => e.stopPropagation()}
-                                className="absolute left-3 z-10 w-3.5 h-3.5 accent-blue-600 cursor-pointer shadow-sm hover:scale-110 transition-transform"
+                                className="absolute left-2 z-10 w-3.5 h-3.5 accent-blue-600 cursor-pointer"
                               />
                             )}
                             <button
                               onClick={() => fetchPageContent(pagePath)}
-                              className={`w-full text-left py-2 pl-8 pr-2 rounded-lg text-sm transition-colors flex items-center ${
+                              aria-current={selectedPage === pagePath ? 'page' : undefined}
+                              className={`focus-ring w-full min-h-8 text-left py-1.5 pl-7 pr-8 rounded-control text-sm transition-colors flex items-center ${
                                 selectedPage === pagePath
-                                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold'
-                                  : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                                  ? 'bg-accent-soft text-accent-fg font-medium'
+                                  : 'hover:bg-surface-muted text-fg'
                               }`}
                             >
-                              <span className="w-4 mr-2 flex-shrink-0 flex items-center justify-center">
+                              <span className="w-3 mr-2 flex-shrink-0 flex items-center justify-center">
                                 <UnreadDot show={pagesMetadata[pagePath]?.read === false && selectedPage !== pagePath} />
                               </span>
-                              <span className={`break-all line-clamp-2 leading-tight${
-                                pagesMetadata[pagePath]?.read === false && selectedPage !== pagePath
-                                  ? ' font-semibold text-gray-900 dark:text-white'
-                                  : ''
+                              <span className={`line-clamp-2 leading-5 break-words${
+                                pagesMetadata[pagePath]?.read === false && selectedPage !== pagePath ? ' font-semibold' : ''
                               }`}>
-                                {pagePath.split('/').pop()?.replace('.md', '').replace(/-/g, ' ')}
+                                {pageLabel(pagePath)}
                               </span>
                             </button>
-                            {hoveredPage === pagePath && renamingPage !== pagePath && (
-                              <button
+                            {renamingPage !== pagePath && (
+                              <IconButton
+                                label={`Rename ${pageLabel(pagePath)}`}
+                                size="sm"
+                                tooltip={false}
+                                className="absolute right-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                                 onClick={() => {
                                   setRenamingPage(pagePath);
                                   setRenamePageValue(pagePath.split('/').pop()?.replace('.md', '').replace(/-/g, ' ') || '');
                                 }}
-                                className="ml-2 p-1 rounded hover:bg-blue-100 dark:hover:bg-blue-900/30 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors mr-2"
-                              >
-                                <Pencil className="w-4 h-4" />
-                              </button>
+                                icon={<Pencil className="w-3.5 h-3.5" />}
+                              />
                             )}
                           </div>
                           {renamingPage === pagePath && (
-                            <div className="pl-8 pr-2 py-2 flex gap-2">
-                              <input
-                                type="text"
+                            <div className="pl-7 pr-1 py-1 flex items-center gap-1">
+                              <Input
+                                aria-label="New page name"
                                 value={renamePageValue}
                                 onChange={(e) => setRenamePageValue(e.target.value)}
                                 onKeyDown={(e) => {
@@ -1559,20 +1533,10 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                                   if (e.key === 'Escape') { setRenamingPage(null); setRenamePageValue(''); }
                                 }}
                                 autoFocus
-                                className="flex-1 px-2 py-1 text-sm border border-blue-400 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                                className="h-7 text-ui"
                               />
-                              <button
-                                onClick={() => handleRenamePage(pagePath)}
-                                className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
-                              >
-                                Save
-                              </button>
-                              <button
-                                onClick={() => { setRenamingPage(null); setRenamePageValue(''); }}
-                                className="px-2 py-1 text-xs bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-gray-100 rounded hover:bg-gray-400"
-                              >
-                                Cancel
-                              </button>
+                              <Button size="sm" variant="primary" onClick={() => handleRenamePage(pagePath)}>Save</Button>
+                              <Button size="sm" variant="ghost" onClick={() => { setRenamingPage(null); setRenamePageValue(''); }}>Cancel</Button>
                             </div>
                           )}
                         </li>
