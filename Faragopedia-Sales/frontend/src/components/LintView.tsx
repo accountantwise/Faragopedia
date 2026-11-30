@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { API_BASE } from '../config';
 import SnapshotsPanel from './SnapshotsPanel';
+import FixReview, { FixEdit, EditPreview } from './FixReview';
 
 type Severity = 'error' | 'warning' | 'suggestion';
 
@@ -17,6 +18,9 @@ interface LintFinding {
   fix_description: string;
   check?: string;
   source?: 'ai' | 'rule';
+  /** A ready-made fix from the checks, and its button label. */
+  quick_fix?: string;
+  edits?: FixEdit[];
 }
 
 interface LintReport {
@@ -29,6 +33,15 @@ interface FixReport {
   skipped: string[];
   summary: string;
   snapshot_id: string;
+  applied?: number[];
+}
+
+interface Review {
+  previews: EditPreview[];
+  skipped: string[];
+  summary?: string;
+  /** Report index of the finding each preview fixes (-1 if unknown). */
+  findingOf: number[];
 }
 
 interface Props {
@@ -45,7 +58,7 @@ const CHECKS: { id: string; label: string; hint: string }[] = [
   { id: 'duplicate', label: 'Possible duplicates', hint: 'Pages in the same section that may be the same person or company.' },
   { id: 'last_job_date', label: 'Last job dates behind', hint: 'Companies whose last job date is older than a callsheet they appear on.' },
   { id: 'orphan', label: 'Orphan pages', hint: 'Pages nothing else links to.' },
-  { id: 'ai', label: 'AI review', hint: 'Contradictions and gaps found by the AI. Select any to fix them.' },
+  { id: 'ai', label: 'AI review', hint: 'Contradictions and gaps found by the AI. Select any to get fixes you can review.' },
 ];
 const SHOWN = 10;
 
@@ -95,6 +108,8 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [applying, setApplying] = useState(false);
+  const [planning, setPlanning] = useState<string | null>(null); // what is being prepared
+  const [review, setReview] = useState<Review | null>(null);
   const [fixReport, setFixReport] = useState<FixReport | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expandedAll, setExpandedAll] = useState<Set<string>>(new Set());
@@ -130,24 +145,88 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
   const aiIndexes = report ? report.findings.map((f, i) => (checkOf(f) === 'ai' ? i : -1)).filter(i => i >= 0) : [];
   const allSelected = aiIndexes.length > 0 && aiIndexes.every(i => selected.has(i));
 
-  const applySelected = async () => {
+  const post = async (path: string, body: unknown) => {
+    const response = await fetch(`${API_BASE}/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('fail');
+    return response.json();
+  };
+
+  /** AI findings: the AI proposes small edits, shown for review. Nothing is written yet. */
+  const planSelected = async () => {
     if (!report || selected.size === 0) return;
-    setApplying(true);
+    const order = Array.from(selected).sort((a, b) => a - b);
+    setPlanning('ai');
+    setError(null);
     setFixReport(null);
     try {
-      const selectedFindings = Array.from(selected).map(i => report.findings[i]);
-      const response = await fetch(`${API_BASE}/lint/fix`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ findings: selectedFindings }),
+      const plan = await post('lint/fix/plan', { findings: order.map(i => report.findings[i]) });
+      setReview({
+        previews: plan.previews,
+        skipped: plan.skipped,
+        summary: plan.summary,
+        findingOf: plan.previews.map((p: EditPreview) => order[(p.edit.finding || 0) - 1] ?? -1),
       });
-      if (!response.ok) throw new Error('Fix request failed');
-      const data: FixReport = await response.json();
+    } catch {
+      setError('The AI couldn’t prepare fixes. Try again, or fix these by hand.');
+    } finally {
+      setPlanning(null);
+    }
+  };
+
+  /** Check findings with a ready-made fix: preview their edits. */
+  const previewQuickFixes = async (indexes: number[], key: string) => {
+    if (!report) return;
+    const edits: FixEdit[] = [];
+    const findingOf: number[] = [];
+    indexes.forEach(i => (report.findings[i].edits || []).forEach(e => { edits.push(e); findingOf.push(i); }));
+    if (edits.length === 0) return;
+    setPlanning(key);
+    setError(null);
+    setFixReport(null);
+    try {
+      const previews: EditPreview[] = await post('lint/fix/preview', { edits });
+      setReview({ previews, skipped: [], findingOf });
+    } catch {
+      setError('Couldn’t prepare the fix.');
+    } finally {
+      setPlanning(null);
+    }
+  };
+
+  const applyReview = async (indexes: number[]) => {
+    if (!report || !review) return;
+    setApplying(true);
+    try {
+      const data: FixReport = await post('lint/fix/apply', { edits: indexes.map(i => review.previews[i].edit) });
       setFixReport(data);
+      // Drop findings that are now fixed: every edit chosen for them applied.
+      const applied = new Set((data.applied || []).map(j => indexes[j]));
+      const done = new Set<number>();
+      const failed = new Set<number>();
+      indexes.forEach(i => (applied.has(i) ? done : failed).add(review.findingOf[i]));
+      failed.forEach(f => done.delete(f));
+      done.delete(-1);
+      if (done.size) {
+        setReport(r => {
+          if (!r) return r;
+          const findings = r.findings.filter((_f, i) => !done.has(i));
+          const left = findings.length;
+          return {
+            findings,
+            summary: left ? `${left} finding${left === 1 ? '' : 's'} left. Run the checks again for a fresh list.` : 'All fixed. Run the checks again to confirm.',
+          };
+        });
+      }
       setSelected(new Set());
+      setReview(null);
       setSnapshotsKey(k => k + 1);
-    } catch (err: any) {
-      setError(err.message);
+    } catch {
+      setError('The fixes couldn’t be applied. Nothing was changed.');
+      setReview(null);
     } finally {
       setApplying(false);
     }
@@ -214,7 +293,13 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
             {fixReport.files_changed.length > 0 && (
               <ul className="text-sm text-green-700 dark:text-green-400 space-y-1 ml-7">
                 {fixReport.files_changed.map(f => (
-                  <li key={f} className="font-mono">{f}</li>
+                  <li key={f} className="font-mono break-all">
+                    {onOpenPage ? (
+                      <button onClick={() => onOpenPage(f)} className="focus-ring rounded-sm hover:underline text-left">
+                        {f.replace(/\.md$/, '')}
+                      </button>
+                    ) : f}
+                  </li>
                 ))}
               </ul>
             )}
@@ -226,7 +311,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
                 </ul>
               </div>
             )}
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-3 ml-7">
+            {fixReport.snapshot_id && <p className="text-xs text-fg-muted mt-3 ml-7">
               Snapshot saved ·{' '}
               <button
                 onClick={() => snapshotsPanelRef.current?.scrollIntoView({ behavior: 'smooth' })}
@@ -234,7 +319,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
               >
                 restore if needed
               </button>
-            </p>
+            </p>}
           </div>
         )}
 
@@ -260,6 +345,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
               const showAll = expandedAll.has(group.id);
               const items = showAll ? group.items : group.items.slice(0, SHOWN);
               const isAi = group.id === 'ai';
+              const fixable = group.items.filter(({ finding }) => (finding.edits || []).length > 0).map(({ index }) => index);
               return (
                 <section key={group.id} className="rounded-surface border border-line bg-surface">
                   <button
@@ -280,6 +366,16 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
 
                   {open && (
                     <div className="border-t border-line">
+                      {!isAi && fixable.length > 1 && (
+                        <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-line">
+                          <span className="text-xs text-fg-muted">{fixable.length} of these have a ready-made fix.</span>
+                          <Button size="xs" variant="secondary" icon={<Wrench className="w-3.5 h-3.5" />}
+                            loading={planning === `group:${group.id}`} disabled={planning !== null}
+                            onClick={() => previewQuickFixes(fixable, `group:${group.id}`)}>
+                            Review all {fixable.length} fixes
+                          </Button>
+                        </div>
+                      )}
                       {isAi && aiIndexes.length > 1 && (
                         <div className="flex items-center justify-between px-3 py-1.5 border-b border-line">
                           <span className="text-xs text-fg-muted tabular-nums">{selected.size} selected</span>
@@ -315,6 +411,13 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
                                 <p className="text-xs text-fg-muted mt-0.5">
                                   <LinkedText text={finding.fix_description.replace(/^By hand:\s*/, '')} onOpenPage={onOpenPage} />
                                 </p>
+                              )}
+                              {!isAi && (finding.edits || []).length > 0 && (
+                                <Button size="xs" variant="secondary" className="mt-1.5" icon={<Wrench className="w-3.5 h-3.5" />}
+                                  loading={planning === `one:${index}`} disabled={planning !== null}
+                                  onClick={() => previewQuickFixes([index], `one:${index}`)}>
+                                  {finding.quick_fix || 'Fix'}…
+                                </Button>
                               )}
                             </div>
                           );
@@ -355,16 +458,28 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
 
             {selected.size > 0 && (
               <div className="sticky bottom-4 flex flex-col gap-2">
-                <Button size="lg" variant="success" loading={applying} onClick={applySelected}
+                <Button size="lg" variant="primary" loading={planning === 'ai'} disabled={planning !== null} onClick={planSelected}
                   icon={<Wrench className="w-4 h-4" />} className="self-start shadow-lg">
-                  {applying ? 'Applying fixes…' : `Apply ${selected.size} selected`}
+                  {planning === 'ai' ? 'Preparing fixes…' : `Prepare fixes for ${selected.size}`}
                 </Button>
-                {applying && (
-                  <p className="text-sm text-fg-muted px-1" role="status">Saving a snapshot first, then writing the changes.</p>
+                {planning === 'ai' && (
+                  <p className="text-sm text-fg-muted px-1" role="status">The AI is proposing small edits. You’ll see each one before anything changes.</p>
                 )}
               </div>
             )}
           </div>
+        )}
+
+        {review && (
+          <FixReview
+            previews={review.previews}
+            skipped={review.skipped}
+            summary={review.summary}
+            busy={applying}
+            onApply={applyReview}
+            onCancel={() => setReview(null)}
+            onOpenPage={onOpenPage}
+          />
         )}
 
         <div ref={snapshotsPanelRef}>

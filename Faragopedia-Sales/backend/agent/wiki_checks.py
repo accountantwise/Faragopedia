@@ -12,7 +12,9 @@ Runs in seconds on any wiki and finds the structural problems that do not need a
 - last_job_date  (Farago) a company whose last_job_date is older than a callsheet it is on
 
 Each finding is a dict shaped like WikiManager.LintFinding plus `check` (the id above)
-and `source="rule"`. Rule findings are fixed by hand: they never go to the LLM fixer.
+and `source="rule"`. Rule findings never go to the AI fixer. Where the right fix is clear,
+a finding carries it as `edits` (agent/fix_edits.py ops) with a button label in
+`quick_fix`; the person previews and applies it (roadmap 12 part 2).
 """
 from __future__ import annotations
 
@@ -41,9 +43,10 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", s.replace("&", "and").replace("-", " ")).strip()
 
 
-def _finding(check, severity, page, description, fix):
+def _finding(check, severity, page, description, fix, quick_fix="", edits=()):
     return {"check": check, "source": "rule", "severity": severity, "page": page,
-            "description": description, "fix_confidence": "needs_source", "fix_description": fix}
+            "description": description, "fix_confidence": "needs_source", "fix_description": fix,
+            "quick_fix": quick_fix, "edits": list(edits)}
 
 
 def _load(wiki_dir: str):
@@ -149,7 +152,10 @@ def run_checks(wiki_dir: str) -> list[dict]:
             findings.append(_finding(
                 "broken_link", "error", page,
                 f"Link [[{target}]] has no folder; it probably means [[{meant}]].",
-                f"Change the link to [[{meant}]]."))
+                f"Change the link to [[{meant}]].",
+                quick_fix="Fix the link",
+                edits=[{"op": "retarget_link", "page": page, "target": target, "new_target": meant,
+                        "reason": f"Point [[{target}]] at {meant}."}]))
         if missing:
             uniq = sorted(set(missing))
             shown = ", ".join(uniq[:EXAMPLES])  # plain text: there is no page to open
@@ -157,7 +163,10 @@ def run_checks(wiki_dir: str) -> list[dict]:
             findings.append(_finding(
                 "broken_link", "error", page,
                 f"Links to {len(uniq)} page(s) that do not exist: {shown}{more}.",
-                "Create the page, point the link at the right page, or turn it into plain text."))
+                "Create the page, point the link at the right page, or turn it into plain text.",
+                quick_fix="Make plain text",
+                edits=[{"op": "remove_link", "page": page, "target": t,
+                        "reason": f"{t} doesn't exist: keep the words, drop the link."} for t in uniq]))
 
     # ---- orphans --------------------------------------------------------------------------
     for ref, (_text, fm) in sorted(pages.items()):
@@ -273,5 +282,8 @@ def run_checks(wiki_dir: str) -> list[dict]:
                 "last_job_date", "warning", f"{ref}.md",
                 f"last_job_date is {('empty' if _empty(have) else str(have)[:10])}, but it is on "
                 f"[[{sheet}]], which ended {end}.",
-                f"Set last_job_date to {end} if that callsheet counts as a job for this company."))
+                f"Set last_job_date to {end} if that callsheet counts as a job for this company.",
+                quick_fix=f"Set to {end}",
+                edits=[{"op": "set_field", "page": f"{ref}.md", "field": "last_job_date", "value": end,
+                        "reason": f"Latest callsheet it is on, {sheet.rsplit('/', 1)[-1]}, ended {end}."}]))
     return findings
