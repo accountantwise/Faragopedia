@@ -538,21 +538,49 @@ class WikiManager:
     def get_pages_metadata(self) -> Dict:
         return self._load_page_metadata()
 
-    def _mark_pages_unread(self, paths: List[str]) -> None:
-        """Mark pages as unread. Must be called while holding self._write_lock."""
+    @staticmethod
+    def _now_str() -> str:
+        return datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    def _mark_pages_unread(self, paths: List[str], created: "set[str] | None" = None) -> None:
+        """Mark pages as unread. Must be called while holding self._write_lock.
+
+        `created` lists the paths that did not exist before this write; the rest are
+        recorded as updates, so the Unread list can label rows "New" or "Updated".
+        """
+        created = created or set()
+        now = self._now_str()
         metadata = self._load_page_metadata()
         for path in paths:
-            metadata[path] = {"read": False, "read_at": None}
+            metadata[path] = {
+                "read": False,
+                "read_at": None,
+                "changed_at": now,
+                "change": "created" if path in created else "updated",
+            }
         self._save_page_metadata(metadata)
 
     async def mark_page_read(self, path: str) -> None:
         async with self._write_lock:
             metadata = self._load_page_metadata()
-            metadata[path] = {
-                "read": True,
-                "read_at": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
-            }
+            entry = metadata.get(path, {})
+            entry.update({"read": True, "read_at": self._now_str()})
+            metadata[path] = entry
             self._save_page_metadata(metadata)
+
+    async def mark_all_pages_read(self) -> int:
+        """Mark every unread page as read. Returns how many changed."""
+        async with self._write_lock:
+            metadata = self._load_page_metadata()
+            now = self._now_str()
+            count = 0
+            for entry in metadata.values():
+                if entry.get("read") is False:
+                    entry.update({"read": True, "read_at": now})
+                    count += 1
+            if count:
+                self._save_page_metadata(metadata)
+            return count
 
     def mark_source_ingested(self, file_name: str, status: bool = True):
         """Mark a source as ingested in the metadata."""
@@ -766,8 +794,11 @@ class WikiManager:
 
         # Phase 2: Write files (serialized)
         async with self._write_lock:
+            created_paths = set()
             for page in result.pages:
                 page_full_path = os.path.join(self.wiki_dir, page.path.replace("/", os.sep))
+                if not os.path.exists(page_full_path):
+                    created_paths.add(page.path)
                 os.makedirs(os.path.dirname(page_full_path), exist_ok=True)
                 with open(page_full_path, "w", encoding="utf-8") as f:
                     f.write(page.content)
@@ -775,7 +806,7 @@ class WikiManager:
             self.update_index()
             self.mark_source_ingested(file_name, True)
             self._append_to_log("ingest", result.log_entry)
-            self._mark_pages_unread([page.path for page in result.pages])
+            self._mark_pages_unread([page.path for page in result.pages], created=created_paths)
 
         # Phase 3: Auto-apply AI tags (outside lock — async LLM calls)
         for page in result.pages:
@@ -1066,8 +1097,11 @@ class WikiManager:
 
         async with self._write_lock:
             files_changed = []
+            created_paths = set()
             for page in fix_plan.pages:
                 page_full_path = os.path.join(self.wiki_dir, page.path.replace("/", os.sep))
+                if not os.path.exists(page_full_path):
+                    created_paths.add(page.path)
                 os.makedirs(os.path.dirname(page_full_path), exist_ok=True)
                 with open(page_full_path, "w", encoding="utf-8") as f:
                     f.write(page.content)
@@ -1075,7 +1109,7 @@ class WikiManager:
 
             self.update_index()
             self._append_to_log("lint-fix", fix_plan.summary)
-            self._mark_pages_unread(files_changed)
+            self._mark_pages_unread(files_changed, created=created_paths)
 
         self._rebuild_search_index()
 
