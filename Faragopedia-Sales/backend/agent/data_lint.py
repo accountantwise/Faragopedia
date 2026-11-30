@@ -19,7 +19,6 @@ import yaml
 
 PREFIX = "Data rule:"
 CELL_BOUNDARY = re.compile(r"(?<!\\)\|")
-LINK = re.compile(r"\[\[(contacts|companies)/([^\]|#]+)")
 # role and section labels that turned up as contact names in the incident
 ROLE_WORDS = {"sales", "producer", "comms", "photographer", "production", "client", "pr", "spoma",
               "culturemarketing", "socialsanddigital", "management", "label", "band", "talent", "crew",
@@ -147,12 +146,5 @@ def run_rules(wiki_dir: str) -> list[dict]:
                 add("error", page, f"People row role ends in a backslash (shifted columns): {line[:90]}",
                     "re-import with the fixed parser; name and company in this row are swapped.")
 
-    pools = {"contacts": contacts, "companies": companies}
-    for folder, pages in [("callsheets", callsheets), ("contacts", contacts), ("companies", companies)]:
-        for slug, text in pages.items():
-            missing = sorted({f"{k}/{s}" for k, s in LINK.findall(text) if s not in pools[k]})
-            if missing:
-                add("warning", f"{folder}/{slug}.md", f"links to missing page(s): {', '.join(missing[:5])}"
-                    + (f" (+{len(missing) - 5} more)" if len(missing) > 5 else ""),
-                    "create the page, or repoint the link (archived pages are not restored by links).")
+    # Links to missing pages are checked for every folder by wiki_checks (broken_link).
     return findings

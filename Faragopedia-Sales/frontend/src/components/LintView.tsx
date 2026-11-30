@@ -1,15 +1,22 @@
-import { Button } from './ui';
+import { Badge, Button, cn } from './ui';
 import React, { useState, useRef } from 'react';
-import { Activity, Loader2, AlertCircle, AlertTriangle, Lightbulb, CheckSquare, Square, Wrench, CheckCircle2 } from 'lucide-react';
+import {
+  AlertCircle, AlertTriangle, Lightbulb, CheckSquare, Square, Wrench, CheckCircle2,
+  ListChecks, Sparkles, ChevronRight,
+} from 'lucide-react';
 import { API_BASE } from '../config';
 import SnapshotsPanel from './SnapshotsPanel';
 
+type Severity = 'error' | 'warning' | 'suggestion';
+
 interface LintFinding {
-  severity: 'error' | 'warning' | 'suggestion';
+  severity: Severity;
   page: string;
   description: string;
   fix_confidence: 'full' | 'stub' | 'needs_source';
   fix_description: string;
+  check?: string;
+  source?: 'ai' | 'rule';
 }
 
 interface LintReport {
@@ -24,75 +31,104 @@ interface FixReport {
   snapshot_id: string;
 }
 
-const SEVERITY_CONFIG = {
-  error: {
-    label: 'Errors',
-    icon: <AlertCircle className="w-4 h-4 text-red-500" />,
-    cardClass: 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-900/30',
-    badgeClass: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
-  },
-  warning: {
-    label: 'Warnings',
-    icon: <AlertTriangle className="w-4 h-4 text-amber-500" />,
-    cardClass: 'bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-900/30',
-    badgeClass: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400',
-  },
-  suggestion: {
-    label: 'Suggestions',
-    icon: <Lightbulb className="w-4 h-4 text-blue-500" />,
-    cardClass: 'bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-900/30',
-    badgeClass: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400',
-  },
+interface Props {
+  /** Opens a wiki page (path like 'contacts/jane-doe.md'). */
+  onOpenPage?: (path: string) => void;
+}
+
+// One group per check, in the order worth reading them (roadmap 12 part 1).
+const CHECKS: { id: string; label: string; hint: string }[] = [
+  { id: 'data', label: 'Import problems', hint: 'Shapes a bad callsheet import leaves behind, and pages that may record a child. Fix these first.' },
+  { id: 'broken_link', label: 'Broken links', hint: 'Links to pages that don’t exist.' },
+  { id: 'frontmatter', label: 'Page fields', hint: 'Fields at the top of a page that don’t load, or a required field that’s empty.' },
+  { id: 'field_values', label: 'Values the section doesn’t allow', hint: 'Shown once per field. Either the values or the section’s settings need updating.' },
+  { id: 'duplicate', label: 'Possible duplicates', hint: 'Pages in the same section that may be the same person or company.' },
+  { id: 'last_job_date', label: 'Last job dates behind', hint: 'Companies whose last job date is older than a callsheet they appear on.' },
+  { id: 'orphan', label: 'Orphan pages', hint: 'Pages nothing else links to.' },
+  { id: 'ai', label: 'AI review', hint: 'Contradictions and gaps found by the AI. Select any to fix them.' },
+];
+const SHOWN = 10;
+
+const SEVERITY: Record<Severity, { label: string; icon: React.ReactNode; tone: 'danger' | 'warning' | 'accent' }> = {
+  error: { label: 'Error', icon: <AlertCircle className="w-4 h-4 text-red-500" aria-hidden="true" />, tone: 'danger' },
+  warning: { label: 'Warning', icon: <AlertTriangle className="w-4 h-4 text-amber-500" aria-hidden="true" />, tone: 'warning' },
+  suggestion: { label: 'Suggestion', icon: <Lightbulb className="w-4 h-4 text-blue-500" aria-hidden="true" />, tone: 'accent' },
+};
+const RANK: Record<Severity, number> = { error: 0, warning: 1, suggestion: 2 };
+
+const FIX_CONFIDENCE = {
+  full: { label: 'Full fix', tone: 'success' as const },
+  stub: { label: 'Stub', tone: 'warning' as const },
+  needs_source: { label: 'Needs source', tone: 'neutral' as const },
 };
 
-const FIX_CONFIDENCE_CONFIG = {
-  full: { label: 'Full fix', className: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' },
-  stub: { label: 'Stub', className: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' },
-  needs_source: { label: 'Needs source', className: 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400' },
+const checkOf = (f: LintFinding) => f.check || (f.description.startsWith('Data rule:') ? 'data' : 'ai');
+
+/** Renders [[wikilinks]] in a finding as buttons that open the page. */
+const LinkedText: React.FC<{ text: string; onOpenPage?: (path: string) => void }> = ({ text, onOpenPage }) => {
+  const parts = text.replace(/^Data rule:\s*/, '').split(/(\[\[[^\]]+\]\])/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const m = part.match(/^\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]$/);
+        if (!m) return <React.Fragment key={i}>{part}</React.Fragment>;
+        const target = m[1].trim().replace(/\.md$/, '');
+        const label = m[2]?.trim() || target;
+        if (!onOpenPage || !target.includes('/')) return <span key={i} className="font-medium">{label}</span>;
+        return (
+          <button
+            key={i}
+            onClick={(e) => { e.stopPropagation(); onOpenPage(`${target}.md`); }}
+            className="focus-ring rounded-sm font-medium text-accent-fg hover:underline"
+          >
+            {label}
+          </button>
+        );
+      })}
+    </>
+  );
 };
 
-const LintView: React.FC = () => {
+const LintView: React.FC<Props> = ({ onOpenPage }) => {
   const [report, setReport] = useState<LintReport | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<'checks' | 'ai' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [applying, setApplying] = useState(false);
   const [fixReport, setFixReport] = useState<FixReport | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [expandedAll, setExpandedAll] = useState<Set<string>>(new Set());
   const [snapshotsKey, setSnapshotsKey] = useState(0);
   const snapshotsPanelRef = useRef<HTMLDivElement>(null);
 
-  const runLint = async () => {
-    setLoading(true);
+  const run = async (kind: 'checks' | 'ai') => {
+    setLoading(kind);
     setError(null);
     setReport(null);
     setSelected(new Set());
     setFixReport(null);
+    setCollapsed(new Set());
+    setExpandedAll(new Set());
     try {
-      const response = await fetch(`${API_BASE}/lint`, { method: 'POST' });
-      if (!response.ok) throw new Error('Lint request failed');
-      const data: LintReport = await response.json();
-      setReport(data);
+      const response = await fetch(`${API_BASE}/${kind === 'checks' ? 'lint/checks' : 'lint'}`, { method: 'POST' });
+      if (!response.ok) throw new Error(kind === 'checks' ? 'The checks failed to run.' : 'The AI review failed to run.');
+      setReport(await response.json());
     } catch (err: any) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
-  const toggleSelected = (index: number) => {
-    setSelected(prev => {
+  const toggle = (setter: React.Dispatch<React.SetStateAction<Set<any>>>, key: string | number) =>
+    setter(prev => {
       const next = new Set(prev);
-      next.has(index) ? next.delete(index) : next.add(index);
+      next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
-  };
 
-  const selectAll = () => {
-    if (!report) return;
-    setSelected(new Set(report.findings.map((_, i) => i)));
-  };
-
-  const deselectAll = () => setSelected(new Set());
+  const aiIndexes = report ? report.findings.map((f, i) => (checkOf(f) === 'ai' ? i : -1)).filter(i => i >= 0) : [];
+  const allSelected = aiIndexes.length > 0 && aiIndexes.every(i => selected.has(i));
 
   const applySelected = async () => {
     if (!report || selected.size === 0) return;
@@ -117,26 +153,44 @@ const LintView: React.FC = () => {
     }
   };
 
-  const allSelected = report ? selected.size === report.findings.length : false;
+  const groups = report
+    ? CHECKS.map(c => ({
+        ...c,
+        items: report.findings
+          .map((finding, index) => ({ finding, index }))
+          .filter(({ finding }) => checkOf(finding) === c.id)
+          .sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity]),
+      })).filter(g => g.items.length > 0)
+    : [];
 
   return (
     <div className="h-full w-full overflow-y-auto">
       <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-3xl mx-auto pb-24">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold text-fg tracking-tight">Wiki lint</h1>
-            <p className="text-sm text-fg-muted mt-1 max-w-xl">
-              AI review of the whole wiki: orphan pages, contradictions, missing entities and data gaps.
-            </p>
+        <div className="mb-6">
+          <h1 className="text-2xl font-semibold text-fg tracking-tight">Wiki lint</h1>
+          <p className="text-sm text-fg-muted mt-1 max-w-xl">
+            Checks every page for broken links, orphan pages, field problems and likely duplicates. Takes a few seconds and uses no AI.
+          </p>
+          <div className="flex flex-wrap items-center gap-2 mt-4">
+            <Button variant="primary" loading={loading === 'checks'} disabled={loading !== null} onClick={() => run('checks')}
+              icon={<ListChecks className="w-4 h-4" />}>
+              {loading === 'checks' ? 'Checking…' : 'Run checks'}
+            </Button>
+            <Button variant="secondary" loading={loading === 'ai'} disabled={loading !== null} onClick={() => run('ai')}
+              icon={<Sparkles className="w-4 h-4" />}>
+              {loading === 'ai' ? 'Reviewing…' : 'Checks + AI review'}
+            </Button>
           </div>
-          <Button variant="primary" loading={loading} onClick={runLint} icon={<Activity className="w-4 h-4" />}>
-            {loading ? 'Running…' : 'Run lint'}
-          </Button>
+          <p className="text-xs text-fg-subtle mt-2 max-w-xl">
+            The AI review also looks for contradictions between pages. It only runs when the whole wiki fits in one AI request; otherwise you get the checks and a note saying why.
+          </p>
         </div>
 
         {loading && (
           <div className="space-y-1" role="status">
-            <p className="text-sm text-fg-muted">This takes 20–40 seconds while it reads every page.</p>
+            <p className="text-sm text-fg-muted">
+              {loading === 'checks' ? 'Checking every page…' : 'Running the checks, then the AI review. This can take a minute.'}
+            </p>
             <div className="space-y-3 max-w-xl animate-pulse mt-4">
               <div className="h-3.5 bg-surface-muted rounded-full w-3/4"></div>
               <div className="h-3.5 bg-surface-muted rounded-full w-full"></div>
@@ -185,80 +239,119 @@ const LintView: React.FC = () => {
         )}
 
         {report && (
-          <div className="space-y-6">
-            <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-surface">
-              <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
-              <p className="text-sm text-green-800 dark:text-green-300 font-medium">{report.summary}</p>
+          <div className="space-y-4">
+            <div className={cn(
+              'flex items-start gap-3 p-3 rounded-surface border',
+              report.findings.length === 0
+                ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-900/30'
+                : 'bg-surface-muted border-line',
+            )}>
+              {report.findings.length === 0
+                ? <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" aria-hidden="true" />
+                : <ListChecks className="w-5 h-5 text-fg-muted flex-shrink-0" aria-hidden="true" />}
+              <p className={cn('text-sm font-medium', report.findings.length === 0 ? 'text-green-800 dark:text-green-300' : 'text-fg')}>
+                {report.summary}
+              </p>
             </div>
-            {report.findings.length > 0 && (
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-fg-muted tabular-nums">{report.findings.length} finding{report.findings.length === 1 ? '' : 's'} · {selected.size} selected</span>
-                <Button size="sm" variant="ghost" onClick={allSelected ? deselectAll : selectAll}>
-                  {allSelected ? 'Deselect all' : 'Select all'}
-                </Button>
-              </div>
-            )}
 
-            {(['error', 'warning', 'suggestion'] as const).map(severity => {
-              const findings = report.findings
-                .map((f, i) => ({ finding: f, index: i }))
-                .filter(({ finding }) => finding.severity === severity);
-              if (findings.length === 0) return null;
-              const config = SEVERITY_CONFIG[severity];
+            {groups.map(group => {
+              const open = !collapsed.has(group.id);
+              const worst = group.items[0].finding.severity;
+              const showAll = expandedAll.has(group.id);
+              const items = showAll ? group.items : group.items.slice(0, SHOWN);
+              const isAi = group.id === 'ai';
               return (
-                <div key={severity}>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-fg mb-2">
-                    {config.icon}
-                    <span>{config.label}</span>
-                    <span className="text-xs font-normal text-fg-subtle tabular-nums">{findings.length}</span>
-                  </h3>
-                  <ul className="space-y-2">
-                    {findings.map(({ finding, index }) => {
-                      const isChecked = selected.has(index);
-                      const confidenceConfig = FIX_CONFIDENCE_CONFIG[finding.fix_confidence];
-                      return (
-                        <li
-                          key={index}
-                          className={`p-3 rounded-surface border ${config.cardClass} cursor-pointer`}
-                          onClick={() => toggleSelected(index)}
-                          role="checkbox"
-                          aria-checked={isChecked}
-                          tabIndex={0}
-                          onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSelected(index); } }}
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="mt-0.5 flex-shrink-0">
-                              {isChecked
-                                ? <CheckSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                                : <Square className="w-5 h-5 text-gray-400 dark:text-gray-600" />
-                              }
-                            </div>
+                <section key={group.id} className="rounded-surface border border-line bg-surface">
+                  <button
+                    onClick={() => toggle(setCollapsed, group.id)}
+                    aria-expanded={open}
+                    className="focus-ring w-full flex items-start gap-2.5 px-3 py-2.5 text-left rounded-surface hover:bg-surface-muted/60"
+                  >
+                    <ChevronRight className={cn('w-4 h-4 mt-0.5 text-fg-subtle shrink-0 transition-transform', open && 'rotate-90')} aria-hidden="true" />
+                    <span className="mt-0.5 shrink-0">{SEVERITY[worst].icon}</span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-fg">{group.label}</span>
+                        <Badge tone={SEVERITY[worst].tone}>{group.items.length}</Badge>
+                      </span>
+                      <span className="block text-xs text-fg-muted mt-0.5">{group.hint}</span>
+                    </span>
+                  </button>
+
+                  {open && (
+                    <div className="border-t border-line">
+                      {isAi && aiIndexes.length > 1 && (
+                        <div className="flex items-center justify-between px-3 py-1.5 border-b border-line">
+                          <span className="text-xs text-fg-muted tabular-nums">{selected.size} selected</span>
+                          <Button size="xs" variant="ghost" onClick={() => setSelected(allSelected ? new Set() : new Set(aiIndexes))}>
+                            {allSelected ? 'Deselect all' : 'Select all'}
+                          </Button>
+                        </div>
+                      )}
+                      <ul className="divide-y divide-line">
+                        {items.map(({ finding, index }) => {
+                          const isChecked = selected.has(index);
+                          const isPage = finding.page.endsWith('.md');
+                          const body = (
                             <div className="flex-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-2 mb-1">
-                                <span className={`inline-block text-xs font-mono px-2 py-0.5 rounded-md ${config.badgeClass}`}>
-                                  {finding.page}
-                                </span>
-                                <span className={`inline-block text-xs px-2 py-0.5 rounded-md font-medium ${confidenceConfig.className}`}>
-                                  {confidenceConfig.label}
-                                </span>
+                              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                                {isPage && onOpenPage ? (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); onOpenPage(finding.page); }}
+                                    className="focus-ring rounded-sm text-xs font-mono text-accent-fg hover:underline break-all text-left"
+                                  >
+                                    {finding.page.replace(/\.md$/, '')}
+                                  </button>
+                                ) : (
+                                  <span className="text-xs font-mono text-fg-muted break-all">{finding.page}</span>
+                                )}
+                                {finding.severity !== worst && (
+                                  <Badge tone={SEVERITY[finding.severity].tone}>{SEVERITY[finding.severity].label}</Badge>
+                                )}
+                                {isAi && <Badge tone={FIX_CONFIDENCE[finding.fix_confidence].tone}>{FIX_CONFIDENCE[finding.fix_confidence].label}</Badge>}
                               </div>
-                              <p className="text-sm text-gray-700 dark:text-gray-300">{finding.description}</p>
+                              <p className="text-sm text-fg break-words"><LinkedText text={finding.description} onOpenPage={onOpenPage} /></p>
                               {finding.fix_description && (
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 italic">{finding.fix_description}</p>
+                                <p className="text-xs text-fg-muted mt-0.5">
+                                  <LinkedText text={finding.fix_description.replace(/^By hand:\s*/, '')} onOpenPage={onOpenPage} />
+                                </p>
                               )}
                             </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
+                          );
+                          return isAi ? (
+                            <li
+                              key={index}
+                              className={cn('flex items-start gap-3 px-3 py-2.5 cursor-pointer focus-ring', isChecked && 'bg-accent-soft/50')}
+                              onClick={() => toggle(setSelected, index)}
+                              role="checkbox"
+                              aria-checked={isChecked}
+                              tabIndex={0}
+                              onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(setSelected, index); } }}
+                            >
+                              <span className="mt-0.5 flex-shrink-0">
+                                {isChecked
+                                  ? <CheckSquare className="w-4 h-4 text-accent-fg" aria-hidden="true" />
+                                  : <Square className="w-4 h-4 text-fg-subtle" aria-hidden="true" />}
+                              </span>
+                              {body}
+                            </li>
+                          ) : (
+                            <li key={index} className="flex items-start gap-3 px-3 py-2.5">{body}</li>
+                          );
+                        })}
+                      </ul>
+                      {group.items.length > SHOWN && (
+                        <div className="px-3 py-2 border-t border-line">
+                          <Button size="xs" variant="ghost" onClick={() => toggle(setExpandedAll, group.id)}>
+                            {showAll ? 'Show fewer' : `Show all ${group.items.length}`}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
               );
             })}
-
-            {report.findings.length === 0 && (
-              <p className="text-sm text-green-700 dark:text-green-400 font-medium">The wiki is clean: no issues found.</p>
-            )}
 
             {selected.size > 0 && (
               <div className="sticky bottom-4 flex flex-col gap-2">
