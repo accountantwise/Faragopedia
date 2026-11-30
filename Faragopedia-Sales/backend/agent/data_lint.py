@@ -27,6 +27,7 @@ ROLE_WORDS = {"sales", "producer", "comms", "photographer", "production", "clien
 # Children are not recorded (ADR 0011). Mirrors tools/callsheet_ingest/minors.py.
 KIDS_AGENCY = re.compile(r"\b(kids|kidz|children|junior)\b|maya inc|bruce (and|&) brown|grace (and|&) galor|"
                          r"\bbizzy\b|arwen and co|mini title", re.I)
+KIDS_RANGE = re.compile(r"\b(boys?|girls?|kids?|baby|teens?)'?\s*(section|range|collection|line|wear|department|dept)\b", re.I)
 CARE_OF = re.compile(r"^\s*c/o\b", re.I)
 CARE_OF_AGENT = re.compile(r"\bc/o\b[^\n]*@", re.I)  # 'c/o <parent>, agent <name> @ <agency>'
 
@@ -105,9 +106,12 @@ def run_rules(wiki_dir: str) -> list[dict]:
             add("error", page, f"Farago staff/freelancer '{name}' has pipeline relationship '{rel}'.",
                 "clear the relationship field (it is a sales stage; staff have none).")
 
-        title = str(fm.get("job_title", "") or "")
+        # "Stylist (Girl Section)" names a product range the adult works on, not a child.
+        title = KIDS_RANGE.sub("", str(fm.get("job_title", "") or ""))
+        # The contact's own name is not an agency signal (e.g. an adult model called "Junior").
+        signal_text = re.sub(re.escape(name), "", text, flags=re.I) if name else text
         if re.search(r"\b(models?|talent|young|child|kid|baby|boy|girl|teen|friend)\b", title, re.I) and \
-                (KIDS_AGENCY.search(text) or CARE_OF_AGENT.search(text)):
+                (KIDS_AGENCY.search(signal_text) or CARE_OF_AGENT.search(signal_text)):
             add("error", page, f"contact '{name}' looks like a child model (kids agency or 'c/o' parent route).",
                 "minors are not recorded (ADR 0011): delete the page permanently and replace the row on "
                 "the job page with an anonymous count.")
