@@ -1,6 +1,7 @@
 import React from 'react';
 import { Book, MessageSquare, Layers, Archive, Activity, Network, Settings } from 'lucide-react';
 import WorkspaceSwitcher from './WorkspaceSwitcher';
+import { IconButton, cn } from './ui';
 
 interface SidebarProps {
   currentView: string;
@@ -26,16 +27,16 @@ const Sidebar: React.FC<SidebarProps> = ({
   onDeleteWorkspace, onRenameWorkspace,
 }) => {
   const menuItems = [
-    { name: 'Wiki', icon: <Book className="w-5 h-5" /> },
-    { name: 'Sources', icon: <Layers className="w-5 h-5" /> },
-    { name: 'Chat', icon: <MessageSquare className="w-5 h-5" /> },
-    { name: 'Links', icon: <Network className="w-5 h-5" /> },
-    { name: 'Archive', icon: <Archive className="w-5 h-5" /> },
-    { name: 'Lint', icon: <Activity className="w-5 h-5" /> },
+    { name: 'Wiki', icon: <Book className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Sources', icon: <Layers className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Chat', icon: <MessageSquare className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Links', icon: <Network className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Archive', icon: <Archive className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Lint', icon: <Activity className="w-5 h-5" aria-hidden="true" /> },
   ];
 
   return (
-    <div className="flex flex-col h-screen w-64 bg-gray-800 text-white shadow-xl">
+    <div className="flex flex-col h-screen w-64 bg-gray-800 text-white">
       <WorkspaceSwitcher
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
@@ -48,35 +49,40 @@ const Sidebar: React.FC<SidebarProps> = ({
         onRename={onRenameWorkspace}
       />
 
-      <nav className="flex-grow p-4">
-        <ul className="space-y-2">
-          {menuItems.map((item) => (
-            <li key={item.name}>
-              <button
-                onClick={() => onViewChange(item.name)}
-                className={`w-full text-left px-4 py-3 rounded-lg transition-all duration-200 flex items-center space-x-3 ${
-                  currentView === item.name
-                    ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20'
-                    : 'hover:bg-gray-700 text-gray-300 hover:text-white'
-                }`}
-              >
-                {item.icon}
-                <span className="font-medium">{item.name}</span>
-              </button>
-            </li>
-          ))}
+      <nav className="flex-grow px-3 py-3" aria-label="Main">
+        <ul className="space-y-0.5">
+          {menuItems.map((item) => {
+            const active = currentView === item.name;
+            return (
+              <li key={item.name}>
+                <button
+                  onClick={() => onViewChange(item.name)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'focus-ring w-full h-9 px-3 rounded-control flex items-center gap-3 text-sm font-medium transition-colors',
+                    active ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-700/70 hover:text-white',
+                  )}
+                >
+                  <span className={active ? 'text-white' : 'text-gray-400'}>{item.icon}</span>
+                  {item.name}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
-      <div className="p-4 border-t border-gray-700 flex items-center justify-between">
-        <p className="text-xs text-gray-500 uppercase tracking-wider">{wikiName} v0.2.0</p>
-        <button
+      <div className="px-3 py-2 border-t border-gray-700 flex items-center justify-between gap-2">
+        <p className="px-1 text-xs text-gray-500 truncate">
+          {wikiName} <span className="text-gray-600">· v0.2.0</span>
+        </p>
+        <IconButton
+          label="Settings"
+          variant="onDark"
+          tooltipSide="top"
           onClick={onOpenSettings}
-          title="Settings"
-          className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700 transition-colors"
-        >
-          <Settings className="w-5 h-5" />
-        </button>
+          icon={<Settings className="w-5 h-5" />}
+        />
       </div>
     </div>
   );

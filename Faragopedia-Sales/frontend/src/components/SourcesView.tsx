@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { FileText, ChevronRight, Loader2, FileCheck, Trash2, Download, ArrowLeft, ArrowRight, Plus, Database, MoreVertical, X, Search, ListChecks } from 'lucide-react';
 
 import { API_BASE } from '../config';
+import { Fab } from './ui';
 import { useOperationToasts } from '../OperationToastContext';
 import ErrorToast from './ErrorToast';
 import AddSourcesModal from './AddSourcesModal';
@@ -624,7 +625,7 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
       )}
 
       {/* Main Content - Source View */}
-      <div className={`flex-grow overflow-y-auto bg-white dark:bg-gray-900 flex-col ${!isDesktop && showMobileList ? 'hidden' : 'flex'}`}>
+      <div className={`flex-grow overflow-y-auto bg-white dark:bg-gray-900 flex-col ${!isDesktop && showMobileList ? 'hidden' : 'flex'} ${!isDesktop ? 'pb-24' : ''}`}>
         {/* Navigation Header */}
         <div className="hidden lg:flex border-b dark:border-gray-800 px-8 py-4 items-center justify-between sticky top-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-10">
           <div className="flex items-center space-x-2">
@@ -802,24 +803,22 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
 
       {/* Floating Mobile Toggle Button */}
       {!isDesktop && !showMobileList && (
-        <button
+        <Fab
+          label="Back to Sources List"
+          className="fixed bottom-6 left-6"
           onClick={() => setShowMobileList(true)}
-          className="fixed bottom-6 left-6 p-4 bg-gray-900 text-white rounded-full shadow-xl hover:bg-black hover:scale-105 active:scale-95 transition-all z-40 flex items-center justify-center transform"
-          title="Back to Sources List"
-        >
-          <ArrowLeft className="w-6 h-6" />
-        </button>
+          icon={<ArrowLeft className="w-5 h-5" />}
+        />
       )}
 
       {/* Floating Mobile Bulk Mode Button */}
       {!isDesktop && showMobileList && selectedItems.size === 0 && !isBulkMode && (
-        <button
+        <Fab
+          label="Enter Bulk Mode"
+          className="fixed bottom-6 right-6"
           onClick={() => setIsBulkMode(true)}
-          className="fixed bottom-6 right-6 p-4 bg-gray-900 text-white rounded-full shadow-xl hover:bg-black hover:scale-105 active:scale-95 transition-all z-40 flex items-center justify-center transform"
-          title="Enter Bulk Mode"
-        >
-          <ListChecks className="w-6 h-6" />
-        </button>
+          icon={<ListChecks className="w-5 h-5" />}
+        />
       )}
 
       {/* Floating Mobile Action Menu */}
@@ -887,13 +886,12 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
             </div>
           )}
           
-          <button
+          <Fab
+            label={showActionMenu ? 'Close actions' : 'Source actions'}
+            aria-expanded={showActionMenu}
             onClick={() => setShowActionMenu(!showActionMenu)}
-            className={`p-4 rounded-full shadow-xl transition-all transform hover:scale-105 active:scale-95 flex items-center justify-center bg-gray-900 text-white`}
-            title="Page Actions"
-          >
-            {showActionMenu ? <X className="w-6 h-6" /> : <MoreVertical className="w-6 h-6" />}
-          </button>
+            icon={showActionMenu ? <X className="w-5 h-5" /> : <MoreVertical className="w-5 h-5" />}
+          />
         </div>
       )}
 
