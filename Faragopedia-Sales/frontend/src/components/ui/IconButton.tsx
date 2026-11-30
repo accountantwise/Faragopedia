@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from './cn';
 import { Tooltip, type TooltipSide } from './Tooltip';
 
-export type IconButtonVariant = 'ghost' | 'secondary' | 'accent' | 'danger';
+export type IconButtonVariant = 'ghost' | 'secondary' | 'accent' | 'danger' | 'onDark';
 export type IconButtonSize = 'sm' | 'md';
 
 const variants: Record<IconButtonVariant, string> = {
@@ -11,6 +11,7 @@ const variants: Record<IconButtonVariant, string> = {
   secondary: 'text-fg-muted bg-surface-muted hover:text-fg hover:bg-line/60',
   accent: 'text-accent-fg bg-accent-soft hover:bg-accent-soft/70',
   danger: 'text-fg-muted hover:text-danger-fg hover:bg-danger/10',
+  onDark: 'text-gray-400 hover:text-white hover:bg-gray-700', // the always-dark nav sidebar
 };
 
 const sizes: Record<IconButtonSize, string> = {
