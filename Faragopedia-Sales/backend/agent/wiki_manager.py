@@ -10,7 +10,7 @@ import zipfile
 from pydantic import BaseModel, Field
 from typing import List, Dict, Literal
 from agent.schema_builder import discover_entity_types, build_schema_md, bootstrap_type_yamls
-from agent import data_lint
+from agent import data_lint, wiki_checks
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -64,6 +64,10 @@ class LintFinding(BaseModel):
     description: str = Field(description="Description of the issue or suggestion")
     fix_confidence: Literal["full", "stub", "needs_source"] = Field(default="stub", description="'full' (LLM can resolve from existing context), 'stub' (LLM creates a starting-point), or 'needs_source' (requires ingesting new source material first)")
     fix_description: str = Field(default="", description="Plain-English sentence describing what applying the fix will do")
+    # Set by the app, not the LLM: which check produced it, and whether it came from the
+    # code checks ('rule', fixed by hand) or the AI review ('ai', can go to the fixer).
+    check: str = Field(default="ai", description="Always 'ai'.")
+    source: Literal["ai", "rule"] = Field(default="ai", description="Always 'ai'.")
 
 class LintReport(BaseModel):
     findings: List[LintFinding] = Field(description="All findings from the lint operation")
@@ -170,6 +174,10 @@ Instructions:
 8. Only include pages that genuinely need to change — do not regenerate unchanged pages.
 9. Write a one-line summary (e.g. "Fixed 3 findings: updated 2 pages, created 1 stub")."""
 
+
+# Largest wiki (in estimated tokens) the one-request AI lint will try. Claude Haiku 4.5
+# reads 200k; leave room for the system prompt and the reply.
+LINT_MAX_TOKENS = int(os.getenv("LINT_MAX_TOKENS", "150000"))
 
 _SNAPSHOT_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 # A wiki snapshot is a few MB; this only stops a zip bomb filling the disk.
@@ -932,8 +940,23 @@ class WikiManager:
             "wiki_content": wiki_content,
         })
 
+    def run_checks(self) -> LintReport:
+        """Whole-wiki checks in code (data_lint + wiki_checks). Read-only, no LLM, no size
+        limit; seconds even on thousands of pages. Roadmap 12 part 1."""
+        rules = [LintFinding(**f, check="data", source="rule") for f in data_lint.run_rules(self.wiki_dir)]
+        checks = [LintFinding(**f) for f in wiki_checks.run_checks(self.wiki_dir)]
+        findings = rules + checks
+        counts = {s: sum(f.severity == s for f in findings) for s in ("error", "warning", "suggestion")}
+        if findings:
+            summary = (f"{len(findings)} finding(s) from the checks: {counts['error']} error(s), "
+                       f"{counts['warning']} warning(s), {counts['suggestion']} suggestion(s).")
+        else:
+            summary = "No problems found by the checks."
+        return LintReport(findings=findings, summary=summary)
+
     async def lint(self) -> LintReport:
-        """LLM-powered wiki lint. Read-only — returns a LintReport, writes only to log.md."""
+        """Code checks plus, when the wiki fits in one request, the LLM review.
+        Read-only — returns a LintReport, writes only to log.md."""
         # Gather all wiki content
         wiki_content = ""
         for rel_path in self.list_pages():
@@ -945,13 +968,25 @@ class WikiManager:
         if not wiki_content.strip():
             return LintReport(findings=[], summary="Wiki is empty — nothing to lint.")
 
-        # Deterministic data rules first (agent/data_lint.py): shapes a bad import produces,
-        # checked in code rather than left for the LLM to notice.
-        rule_findings = [LintFinding(**f) for f in data_lint.run_rules(self.wiki_dir)]
+        # Code checks first (data_lint + wiki_checks): exact, free, any size.
+        checks = self.run_checks()
+        rule_findings = checks.findings
+        # The LLM review reads the whole wiki in one request. Past the model's context it can
+        # only fail (and still costs a request), so skip it and say so. Batched AI review is
+        # roadmap 12 part 3. ~4 characters per token is the usual estimate for English text.
+        est_tokens = len(wiki_content) // 4
+        if est_tokens > LINT_MAX_TOKENS:
+            summary = (f"{checks.summary} AI review skipped: the wiki is about {est_tokens // 1000}k tokens, "
+                       f"over the {LINT_MAX_TOKENS // 1000}k that fit in one AI request.")
+            self._append_to_log("lint", summary)
+            return LintReport(findings=rule_findings, summary=summary)
         report = await self._run_lint_llm(wiki_content)
+        ai_findings = [f.model_copy(update={"check": "ai", "source": "ai"}) for f in report.findings]
         if rule_findings:
-            report = LintReport(findings=rule_findings + report.findings,
-                                summary=f"{len(rule_findings)} data-rule finding(s); {report.summary}")
+            report = LintReport(findings=rule_findings + ai_findings,
+                                summary=f"{len(rule_findings)} rule finding(s); {report.summary}")
+        else:
+            report = LintReport(findings=ai_findings, summary=report.summary)
         self._append_to_log("lint", report.summary)
         return report
 
@@ -1079,8 +1114,10 @@ class WikiManager:
     async def fix_lint_findings(self, findings: List[LintFinding]) -> FixReport:
         # Data-rule findings are fixed by hand (re-import, merge, archive); an LLM rewrite of
         # a junk page or a shifted row would only hide the upstream problem.
-        by_hand = [f for f in findings if f.description.startswith(data_lint.PREFIX)]
-        findings = [f for f in findings if not f.description.startswith(data_lint.PREFIX)]
+        def manual(f):
+            return f.source == "rule" or f.description.startswith(data_lint.PREFIX)
+        by_hand = [f for f in findings if manual(f)]
+        findings = [f for f in findings if not manual(f)]
         by_hand_notes = [f"{f.description} — {f.fix_description}" for f in by_hand]
         if not findings:
             return FixReport(files_changed=[], skipped=by_hand_notes, snapshot_id="",
