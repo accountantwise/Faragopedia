@@ -3,6 +3,7 @@ import { FileText, FileCheck, RotateCcw, Trash2, Loader2, Archive, X } from 'luc
 
 import { API_BASE } from '../config';
 import { formatPageName } from '../utils/formatPageName';
+import { Button, IconButton } from './ui';
 import ErrorToast from './ErrorToast';
 
 const ArchiveView: React.FC = () => {
@@ -151,8 +152,8 @@ const ArchiveView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="animate-spin mr-2" /> Loading Archive...
+      <div className="flex items-center justify-center h-full text-sm text-fg-muted" role="status">
+        <Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading archive…
       </div>
     );
   }
@@ -160,169 +161,127 @@ const ArchiveView: React.FC = () => {
   return (
     <div className="h-full flex flex-col">
       {selectedItems.size > 0 && (
-        <div className="shrink-0 bg-gray-900 dark:bg-gray-950 border-b border-gray-700 px-6 py-3 flex items-center justify-between">
-          <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+        <div className="shrink-0 bg-surface-raised border-b border-line px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+          <span className="text-ui font-medium text-fg tabular-nums" aria-live="polite">
             {selectedItems.size} selected
           </span>
-          <div className="flex items-center space-x-3">
-            {bulkLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-            ) : (
-              <>
-                <button
-                  onClick={handleBulkRestore}
-                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Restore</span>
-                </button>
-                <button
-                  onClick={handleBulkDelete}
-                  className="flex items-center space-x-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Delete permanently</span>
-                </button>
-                <button
-                  onClick={clearSelection}
-                  title="Clear selection"
-                  className="p-2 text-gray-400 hover:text-gray-200 rounded-lg transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </>
-            )}
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="primary" loading={bulkLoading} onClick={handleBulkRestore} icon={<RotateCcw className="w-3.5 h-3.5" />}>Restore</Button>
+            <Button size="sm" variant="danger" disabled={bulkLoading} onClick={handleBulkDelete} icon={<Trash2 className="w-3.5 h-3.5" />}>
+              <span className="hidden sm:inline">Delete permanently</span><span className="sm:hidden">Delete</span>
+            </Button>
+            <IconButton label="Clear selection" size="sm" tooltip={false} onClick={clearSelection} icon={<X className="w-4 h-4" />} />
           </div>
         </div>
       )}
-    <div className="flex-grow overflow-y-auto p-12 max-w-6xl mx-auto w-full">
-      <div className="flex items-center space-x-4 mb-8">
-        <div className="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-2xl text-amber-600 dark:text-amber-400">
-          <Archive className="w-8 h-8" />
+    <div className="flex-grow overflow-y-auto px-4 py-5 sm:px-8 sm:py-8 max-w-6xl mx-auto w-full">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="w-10 h-10 shrink-0 bg-amber-100 dark:bg-amber-900/30 rounded-surface text-amber-600 dark:text-amber-400 flex items-center justify-center">
+          <Archive className="w-5 h-5" aria-hidden="true" />
         </div>
         <div>
-          <h1 className="text-4xl font-extrabold text-gray-900 dark:text-gray-100 tracking-tight">Archive</h1>
-          <p className="text-gray-500 dark:text-gray-400">Restore or permanently delete your archived files.</p>
+          <h1 className="text-2xl font-semibold text-fg tracking-tight">Archive</h1>
+          <p className="text-sm text-fg-muted">Restore archived pages and sources, or delete them for good.</p>
         </div>
       </div>
 
       {totalItems > 0 && (
-        <div className="flex items-center space-x-3 mb-6">
+        <label className={`inline-flex items-center gap-2 mb-5 text-sm select-none ${bulkLoading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer text-fg-muted hover:text-fg'}`}>
           <input
             ref={selectAllRef}
             type="checkbox"
             checked={allSelected}
             onChange={toggleAll}
             disabled={bulkLoading}
-            className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 cursor-pointer disabled:cursor-not-allowed"
+            className="w-4 h-4 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
           />
-          <span
-            className={`text-sm select-none ${bulkLoading ? 'cursor-not-allowed opacity-50' : 'cursor-pointer text-gray-600 dark:text-gray-400'}`}
-            onClick={bulkLoading ? undefined : toggleAll}
-          >
-            {allSelected ? 'Deselect all' : 'Select all'}
-          </span>
-        </div>
+          {allSelected ? 'Deselect all' : 'Select all'}
+        </label>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Archived Wiki Pages */}
         <section>
-          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-200 mb-6 flex items-center">
-            <FileText className="w-5 h-5 mr-2 text-blue-600 dark:text-blue-400" />
-            Archived Wiki Pages
+          <h2 className="text-sm font-semibold text-fg mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            Archived wiki pages
+            <span className="text-xs font-normal text-fg-subtle tabular-nums">{archivedPages.length}</span>
           </h2>
           {archivedPages.length === 0 ? (
-            <div className="bg-gray-50 dark:bg-gray-800 border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center text-gray-400 dark:text-gray-500">
-              No archived pages found.
+            <div className="border border-dashed border-line rounded-surface px-4 py-8 text-center text-sm text-fg-muted">
+              No archived pages.
             </div>
           ) : (
-            <div className="space-y-3">
+            <ul className="border border-line rounded-surface divide-y divide-line overflow-hidden">
               {archivedPages.map((page) => (
-                <div key={page} className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex items-center space-x-3 overflow-hidden">
+                <li key={page} className="px-3 min-h-11 py-1.5 flex items-center justify-between gap-2 bg-surface hover:bg-surface-muted transition-colors">
+                  <label className="flex items-center gap-3 min-w-0 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={selectedItems.has(`page:${page}`)}
                       onChange={() => toggleItem(`page:${page}`)}
                       disabled={bulkLoading}
-                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 accent-blue-600 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
                     />
-                    <FileText className="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate">
-                      {formatPageName(page)}
+                    <span className="min-w-0">
+                      <span className="block text-sm text-fg truncate">{formatPageName(page).replace(/-/g, ' ')}</span>
+                      <span className="block text-xs text-fg-subtle truncate">{page.split('/')[0]}</span>
                     </span>
+                  </label>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <IconButton label="Restore" size="sm" tooltipSide="left" variant="accent"
+                      disabled={(!!actionLoading && actionLoading !== `page-restore-${page}`) || bulkLoading}
+                      loading={actionLoading === `page-restore-${page}`}
+                      onClick={() => handleRestore(page, 'page')} icon={<RotateCcw className="w-3.5 h-3.5" />} />
+                    <IconButton label="Delete permanently" size="sm" tooltipSide="left" variant="danger"
+                      disabled={(!!actionLoading && actionLoading !== `page-delete-${page}`) || bulkLoading}
+                      loading={actionLoading === `page-delete-${page}`}
+                      onClick={() => handleDeletePermanent(page, 'page')} icon={<Trash2 className="w-3.5 h-3.5" />} />
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => handleRestore(page, 'page')}
-                      disabled={!!actionLoading || bulkLoading}
-                      title="Restore"
-                      className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors disabled:opacity-40"
-                    >
-                      {actionLoading === `page-restore-${page}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-                    </button>
-                    <button
-                      onClick={() => handleDeletePermanent(page, 'page')}
-                      disabled={!!actionLoading || bulkLoading}
-                      title="Delete Permanently"
-                      className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:opacity-40"
-                    >
-                      {actionLoading === `page-delete-${page}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </section>
 
         {/* Archived Sources */}
         <section>
-          <h2 className="text-xl font-bold text-gray-800 dark:text-gray-200 mb-6 flex items-center">
-            <FileCheck className="w-5 h-5 mr-2 text-green-600 dark:text-green-400" />
-            Archived Sources
+          <h2 className="text-sm font-semibold text-fg mb-3 flex items-center gap-2">
+            <FileCheck className="w-4 h-4 text-green-600 dark:text-green-400" aria-hidden="true" />
+            Archived sources
+            <span className="text-xs font-normal text-fg-subtle tabular-nums">{archivedSources.length}</span>
           </h2>
           {archivedSources.length === 0 ? (
-            <div className="bg-gray-50 dark:bg-gray-800 border border-dashed border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center text-gray-400 dark:text-gray-500">
-              No archived sources found.
+            <div className="border border-dashed border-line rounded-surface px-4 py-8 text-center text-sm text-fg-muted">
+              No archived sources.
             </div>
           ) : (
-            <div className="space-y-3">
+            <ul className="border border-line rounded-surface divide-y divide-line overflow-hidden">
               {archivedSources.map((source) => (
-                <div key={source} className="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex items-center space-x-3 overflow-hidden">
+                <li key={source} className="px-3 min-h-11 py-1.5 flex items-center justify-between gap-2 bg-surface hover:bg-surface-muted transition-colors">
+                  <label className="flex items-center gap-3 min-w-0 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={selectedItems.has(`source:${source}`)}
                       onChange={() => toggleItem(`source:${source}`)}
                       disabled={bulkLoading}
-                      className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-blue-600 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 accent-blue-600 flex-shrink-0 cursor-pointer disabled:cursor-not-allowed"
                     />
-                    <FileCheck className="w-5 h-5 text-gray-400 dark:text-gray-500 flex-shrink-0" />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate">{source}</span>
+                    <span className="text-sm text-fg truncate">{source}</span>
+                  </label>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <IconButton label="Restore" size="sm" tooltipSide="left" variant="accent"
+                      disabled={(!!actionLoading && actionLoading !== `source-restore-${source}`) || bulkLoading}
+                      loading={actionLoading === `source-restore-${source}`}
+                      onClick={() => handleRestore(source, 'source')} icon={<RotateCcw className="w-3.5 h-3.5" />} />
+                    <IconButton label="Delete permanently" size="sm" tooltipSide="left" variant="danger"
+                      disabled={(!!actionLoading && actionLoading !== `source-delete-${source}`) || bulkLoading}
+                      loading={actionLoading === `source-delete-${source}`}
+                      onClick={() => handleDeletePermanent(source, 'source')} icon={<Trash2 className="w-3.5 h-3.5" />} />
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => handleRestore(source, 'source')}
-                      disabled={!!actionLoading || bulkLoading}
-                      title="Restore"
-                      className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors disabled:opacity-40"
-                    >
-                      {actionLoading === `source-restore-${source}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-                    </button>
-                    <button
-                      onClick={() => handleDeletePermanent(source, 'source')}
-                      disabled={!!actionLoading || bulkLoading}
-                      title="Delete Permanently"
-                      className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors disabled:opacity-40"
-                    >
-                      {actionLoading === `source-delete-${source}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </section>
       </div>

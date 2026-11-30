@@ -1,3 +1,4 @@
+import { Button, IconButton } from './ui';
 import React, { useState, useEffect, useCallback } from 'react';
 import { ChevronDown, ChevronRight, RotateCcw, Trash2, Loader2 } from 'lucide-react';
 import { API_BASE } from '../config';
@@ -63,77 +64,54 @@ const SnapshotsPanel: React.FC = () => {
   };
 
   return (
-    <div className="mt-12 border border-gray-200 rounded-xl overflow-hidden">
+    <div className="mt-10 border border-line rounded-surface overflow-hidden">
       <button
         onClick={() => setOpen(o => !o)}
-        className="w-full flex items-center justify-between px-5 py-4 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-semibold text-gray-700"
+        aria-expanded={open}
+        className="focus-ring w-full flex items-center justify-between px-4 h-12 bg-surface-muted hover:bg-surface-muted/70 transition-colors text-sm font-semibold text-fg"
       >
         <span>Snapshots</span>
-        {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        {open ? <ChevronDown className="w-4 h-4 text-fg-muted" /> : <ChevronRight className="w-4 h-4 text-fg-muted" />}
       </button>
 
       {open && (
-        <div className="p-5">
+        <div className="p-3 bg-surface">
           {loading && (
-            <div className="flex items-center gap-2 text-gray-500 text-sm">
+            <div className="flex items-center gap-2 text-fg-muted text-sm px-1 py-1" role="status">
               <Loader2 className="w-4 h-4 animate-spin" />
-              Loading snapshots...
+              Loading snapshots…
             </div>
           )}
 
           {error && (
-            <p className="text-red-600 text-sm">{error}</p>
+            <p className="text-danger-fg text-sm px-1">{error}</p>
           )}
 
           {!loading && snapshots.length === 0 && (
-            <p className="text-gray-400 text-sm">No snapshots yet. Snapshots are created automatically before applying lint fixes.</p>
+            <p className="text-fg-muted text-sm px-1 py-1">No snapshots yet. One is saved automatically before lint fixes are applied.</p>
           )}
 
           {snapshots.length > 0 && (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line">
               {snapshots.map(snap => (
-                <li key={snap.id} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg">
-                  <div>
-                    <p className="text-sm font-medium text-gray-800">{snap.label}</p>
-                    <p className="text-xs text-gray-400">{new Date(snap.created_at).toLocaleString()} · {snap.file_count} files</p>
+                <li key={snap.id} className="flex flex-wrap items-center justify-between gap-2 px-1 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-fg truncate">{snap.label}</p>
+                    <p className="text-xs text-fg-muted tabular-nums">{new Date(snap.created_at).toLocaleString()} · {snap.file_count} files</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1">
                     {confirmRestore === snap.id ? (
-                      <div className="flex items-center gap-2 text-sm">
-                        <span className="text-amber-700 font-medium">Overwrite current wiki?</span>
-                        <button
-                          onClick={() => restoreSnapshot(snap.id)}
-                          className="px-3 py-1 bg-amber-600 text-white rounded-lg hover:bg-amber-700 text-xs font-semibold"
-                        >
-                          Yes, restore
-                        </button>
-                        <button
-                          onClick={() => setConfirmRestore(null)}
-                          className="px-3 py-1 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 text-xs font-semibold"
-                        >
-                          Cancel
-                        </button>
-                      </div>
+                      <>
+                        <span className="text-sm text-amber-700 dark:text-amber-400 font-medium mr-1">Overwrite the current wiki?</span>
+                        <Button size="sm" variant="ghost" onClick={() => setConfirmRestore(null)}>Cancel</Button>
+                        <Button size="sm" variant="primary" onClick={() => restoreSnapshot(snap.id)}>Yes, restore</Button>
+                      </>
                     ) : (
                       <>
-                        <button
-                          onClick={() => setConfirmRestore(snap.id)}
-                          disabled={actionInProgress === snap.id}
-                          className="flex items-center gap-1 px-3 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg disabled:opacity-50"
-                        >
-                          {actionInProgress === snap.id
-                            ? <Loader2 className="w-3 h-3 animate-spin" />
-                            : <RotateCcw className="w-3 h-3" />
-                          }
-                          Restore
-                        </button>
-                        <button
-                          onClick={() => deleteSnapshot(snap.id)}
-                          disabled={actionInProgress === snap.id}
-                          className="flex items-center gap-1 px-3 py-1 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                        <Button size="sm" variant="secondary" loading={actionInProgress === snap.id}
+                          onClick={() => setConfirmRestore(snap.id)} icon={<RotateCcw className="w-3.5 h-3.5" />}>Restore</Button>
+                        <IconButton label="Delete snapshot" size="sm" variant="danger" tooltipSide="left"
+                          disabled={actionInProgress === snap.id} onClick={() => deleteSnapshot(snap.id)} icon={<Trash2 className="w-3.5 h-3.5" />} />
                       </>
                     )}
                   </div>
