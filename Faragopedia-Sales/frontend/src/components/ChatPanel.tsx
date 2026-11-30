@@ -1,28 +1,52 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageSquare, Send, Loader2 } from 'lucide-react';
+import { MessageSquare, Send, Sparkles, Copy, Check, X, ArrowLeft } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { API_BASE } from '../config';
+import { IconButton, cn } from './ui';
 
 interface Props {
   className?: string;
   onLinkClick?: (path: string) => void;
   showHeader?: boolean;
+  /** Shows a close control in the header (the side panel on wiki pages). */
+  onClose?: () => void;
+  /** 'back' on phones, where the panel covers the page; 'close' otherwise. */
+  closeStyle?: 'close' | 'back';
 }
 
-const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = true }) => {
+type Message = { id: number; role: 'user' | 'assistant'; content: string; error?: boolean };
+
+// Starter questions for an empty chat. Tapping one sends it.
+const EXAMPLES = [
+  'Which photographers have we worked with most?',
+  'Which clients have we worked with this year?',
+  'Who was on the crew for our latest production?',
+];
+
+const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = true, onClose, closeStyle = 'close' }) => {
   const [chatQuery, setChatQuery] = useState('');
-  const [chatHistory, setChatHistory] = useState<{ id: number, role: 'user' | 'assistant', content: string }[]>([]);
+  const [chatHistory, setChatHistory] = useState<Message[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatHistory, chatLoading]);
 
-  const handleChat = async () => {
-    if (!chatQuery.trim()) return;
-    const userMessage = chatQuery;
+  // Grow the message box with its content, up to ~6 lines.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [chatQuery]);
+
+  const send = async (text: string) => {
+    const userMessage = text.trim();
+    if (!userMessage || chatLoading) return;
     setChatQuery('');
     setChatHistory(prev => [...prev, { id: Date.now(), role: 'user', content: userMessage }]);
     setChatLoading(true);
@@ -32,10 +56,19 @@ const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = 
       const data = await response.json();
       setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content: data.response }]);
     } catch (err) {
-      setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content: 'Sorry, I encountered an error.' }]);
+      setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content: 'Sorry, something went wrong answering that. Please try again.', error: true }]);
     } finally {
       setChatLoading(false);
+      inputRef.current?.focus();
     }
+  };
+
+  const copy = async (msg: Message) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedId(msg.id);
+      setTimeout(() => setCopiedId(id => (id === msg.id ? null : id)), 1500);
+    } catch { /* clipboard unavailable (e.g. insecure context): nothing to do */ }
   };
 
   const processChatLinks = (text: string) => {
@@ -55,96 +88,159 @@ const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = 
   };
 
   return (
-    <div className={`flex flex-col bg-white dark:bg-gray-900 h-full ${className}`}>
+    <div className={`flex flex-col bg-surface h-full ${className}`}>
       {showHeader && (
-        <div className="border-b dark:border-gray-800 px-4 h-16 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-10 flex items-center justify-between shrink-0">
-          <h2 className="font-bold text-gray-800 dark:text-gray-100 flex items-center">
-            <MessageSquare className="w-5 h-5 mr-2" /> AI Assistant
+        <div className="border-b border-line px-3 h-14 bg-surface/85 backdrop-blur-sm z-10 flex items-center gap-2 shrink-0">
+          {onClose && closeStyle === 'back' && (
+            <IconButton label="Back to page" tooltip={false} onClick={onClose} icon={<ArrowLeft className="w-4 h-4" />} />
+          )}
+          <h2 className="flex-1 text-sm font-semibold text-fg flex items-center gap-2 pl-1">
+            <Sparkles className="w-4 h-4 text-accent-fg" aria-hidden="true" /> AI assistant
           </h2>
+          {onClose && closeStyle === 'close' && (
+            <IconButton label="Close chat" tooltipSide="left" onClick={onClose} icon={<X className="w-4 h-4" />} />
+          )}
         </div>
       )}
-      <div className="flex-grow overflow-y-auto p-4 space-y-4">
+
+      <div className="flex-grow overflow-y-auto px-4 py-5 space-y-5" aria-live="polite">
         {chatHistory.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-gray-400 dark:text-gray-600 space-y-4 text-center">
-            <MessageSquare className="w-8 h-8 opacity-20" />
-            <p className="text-sm">Start a conversation with your Wiki</p>
+          <div className="h-full flex flex-col items-center justify-center text-center px-2">
+            <div className="w-11 h-11 rounded-surface bg-accent-soft flex items-center justify-center mb-3">
+              <MessageSquare className="w-5 h-5 text-accent-fg" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-medium text-fg">Ask anything about your wiki</p>
+            <p className="text-sm text-fg-muted mt-1 max-w-xs">Answers come from your wiki pages, with links to the pages they used.</p>
+            <div className="mt-5 flex flex-col gap-1.5 w-full max-w-xs">
+              {EXAMPLES.map(q => (
+                <button
+                  key={q}
+                  onClick={() => send(q)}
+                  className="focus-ring text-left text-sm text-fg px-3 py-2 rounded-control border border-line hover:bg-surface-muted hover:border-fg-subtle/50 transition-colors"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           chatHistory.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[90%] px-5 py-3 rounded-2xl ${
-                msg.role === 'user'
-                  ? 'bg-blue-600 text-white rounded-tr-none'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-tl-none prose prose-sm prose-slate dark:prose-invert max-w-none'
-              }`}>
-                {msg.role === 'user' ? (
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
-                ) : (
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    className="text-sm leading-relaxed whitespace-pre-wrap"
-                    components={{
-                      a: ({ node, ...props }) => {
-                        const isInternal = props.href?.startsWith('#');
-                        if (isInternal) {
+            msg.role === 'user' ? (
+              <div key={msg.id} className="flex justify-end">
+                <div className="max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-md bg-accent text-white">
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+                </div>
+              </div>
+            ) : (
+              <div key={msg.id} className="group flex gap-2.5">
+                <div className={cn(
+                  'w-7 h-7 shrink-0 rounded-full flex items-center justify-center',
+                  msg.error ? 'bg-red-50 dark:bg-red-900/30' : 'bg-accent-soft',
+                )} aria-hidden="true">
+                  <Sparkles className={cn('w-3.5 h-3.5', msg.error ? 'text-danger-fg' : 'text-accent-fg')} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className={cn(
+                    'prose prose-sm prose-slate dark:prose-invert max-w-none break-words',
+                    'prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-headings:mt-4 prose-headings:mb-2',
+                    msg.error && 'text-danger-fg',
+                  )}>
+                    <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
+                      components={{
+                        // Keep single line breaks inside a paragraph (the old panel applied
+                        // pre-wrap to the whole answer, which also turned the newlines
+                        // between blocks into big blank gaps).
+                        p: ({ node, ...props }) => <p {...props} className="whitespace-pre-wrap" />,
+                        a: ({ node, ...props }) => {
+                          const isInternal = props.href?.startsWith('#');
+                          if (isInternal) {
+                            return (
+                              <a
+                                {...props}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  if (onLinkClick) {
+                                    const ref = props.href?.slice(1);
+                                    const pagePath = ref?.replace('__', '/') + '.md';
+                                    onLinkClick(pagePath);
+                                  }
+                                }}
+                                className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer no-underline"
+                              >
+                                {props.children}
+                              </a>
+                            );
+                          }
                           return (
-                            <a
-                              {...props}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                if (onLinkClick) {
-                                  const ref = props.href?.slice(1);
-                                  const pagePath = ref?.replace('__', '/') + '.md';
-                                  onLinkClick(pagePath);
-                                }
-                              }}
-                              className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
-                            >
-                              {props.children}
-                            </a>
+                            <a {...props} className="text-blue-600 dark:text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer" />
                           );
                         }
-                        return (
-                          <a {...props} className="text-blue-600 dark:text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer" />
-                        );
-                      }
-                    }}
-                  >
-                    {processChatLinks(msg.content)}
-                  </ReactMarkdown>
-                )}
+                      }}
+                    >
+                      {processChatLinks(msg.content)}
+                    </ReactMarkdown>
+                  </div>
+                  {!msg.error && (
+                    <div className="mt-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <IconButton
+                        label={copiedId === msg.id ? 'Copied' : 'Copy answer'}
+                        size="sm"
+                        tooltipSide="right"
+                        onClick={() => copy(msg)}
+                        icon={copiedId === msg.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )
           ))
         )}
         {chatLoading && (
-          <div className="flex justify-start">
-            <div className="bg-gray-100 dark:bg-gray-800 px-5 py-3 rounded-2xl rounded-tl-none flex items-center space-x-2">
-              <Loader2 className="w-4 h-4 animate-spin text-gray-500 dark:text-gray-400" />
+          <div className="flex gap-2.5 items-center" role="status">
+            <div className="w-7 h-7 shrink-0 rounded-full bg-accent-soft flex items-center justify-center" aria-hidden="true">
+              <Sparkles className="w-3.5 h-3.5 text-accent-fg" />
             </div>
+            <span className="flex items-center gap-1" aria-hidden="true">
+              <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle animate-bounce [animation-delay:-0.3s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle animate-bounce [animation-delay:-0.15s]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle animate-bounce" />
+            </span>
+            <span className="text-sm text-fg-muted">Searching the wiki…</span>
           </div>
         )}
         <div ref={chatBottomRef} />
       </div>
-      <div className="p-3 bg-gray-50 dark:bg-gray-800 border-t dark:border-gray-700 shrink-0">
-        <div className="relative">
-          <input
-            type="text"
+
+      <div className="p-3 border-t border-line shrink-0">
+        <div className="flex items-end gap-2 rounded-surface border border-line bg-surface px-3 py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 transition">
+          <textarea
+            ref={inputRef}
+            rows={1}
             value={chatQuery}
             onChange={(e) => setChatQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleChat()}
-            placeholder="Ask a question..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send(chatQuery);
+              }
+            }}
+            placeholder="Ask a question…"
+            aria-label="Ask the AI assistant"
             disabled={chatLoading}
-            className="w-full px-4 py-2 pr-10 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-sm"
+            className="flex-1 resize-none bg-transparent text-sm leading-6 text-fg placeholder:text-fg-subtle outline-none max-h-40 py-0.5 disabled:opacity-60"
           />
           <button
-            onClick={handleChat}
+            onClick={() => send(chatQuery)}
             disabled={chatLoading || !chatQuery.trim()}
-            className="absolute right-1.5 top-1.5 bg-blue-600 text-white p-1.5 rounded-lg hover:bg-blue-700 transition-colors disabled:bg-gray-300 dark:disabled:bg-gray-700 disabled:cursor-not-allowed"
+            aria-label="Send"
+            className="focus-ring shrink-0 w-8 h-8 rounded-control bg-accent text-white flex items-center justify-center hover:bg-accent-hover transition-colors disabled:bg-surface-muted disabled:text-fg-subtle disabled:cursor-not-allowed"
           >
-            <Send className="w-5 h-5" />
+            <Send className="w-4 h-4" />
           </button>
         </div>
+        <p className="hidden sm:block mt-1.5 px-1 text-xs text-fg-subtle">Enter to send · Shift+Enter for a new line</p>
       </div>
     </div>
   );
