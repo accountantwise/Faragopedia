@@ -1089,6 +1089,21 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
     if (!isDesktop) setShowMobileList(true);
   };
 
+  // Homepage section table: open that section in the page list. Always expands (never
+  // collapses), and on mobile switches to the list, which is otherwise hidden behind the homepage.
+  const openSection = (section: string) => {
+    setShowUnreadOnly(false);
+    setUnreadSnapshot(new Set());
+    setSearchQuery('');
+    setTagFilter([]);
+    setExpandedSections(prev => ({ ...prev, [section]: true }));
+    setSelectedFolder(section);
+    if (!isDesktop) setShowMobileList(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById(`wiki-section-${section}`)?.scrollIntoView({ block: 'start' });
+    }));
+  };
+
   const closeUnreadFilter = () => {
     setShowUnreadOnly(false);
     setUnreadSnapshot(new Set());
@@ -1427,7 +1442,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                 p => pagesMetadata[p]?.read === false
               ).length;
               return (
-                <div key={section}>
+                <div key={section} id={`wiki-section-${section}`} className="scroll-mt-2">
                   <div className="flex items-center group">
                     <button
                       onClick={() => { toggleSection(section); setSelectedFolder(section) }}
@@ -1961,10 +1976,18 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                         {sectionStats.map(stat => (
                           <tr
                             key={stat.section}
-                            onClick={() => { toggleSection(stat.section); setSelectedFolder(stat.section); }}
+                            onClick={() => openSection(stat.section)}
                             className="border-b border-gray-50 dark:border-gray-800/60 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
                           >
-                            <td className="py-2 text-gray-700 dark:text-gray-300">{stat.name}</td>
+                            <td className="py-2 text-gray-700 dark:text-gray-300">
+                              <button
+                                type="button"
+                                onClick={e => { e.stopPropagation(); openSection(stat.section); }}
+                                className="focus-ring rounded-control text-left hover:text-accent-fg"
+                              >
+                                {stat.name}
+                              </button>
+                            </td>
                             <td className="py-2 text-right text-gray-500 dark:text-gray-400">{stat.total}</td>
                             <td className="py-2 text-right">
                               {stat.unread > 0 ? (
