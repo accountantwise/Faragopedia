@@ -9,12 +9,12 @@ import ChatPanel from './ChatPanel';
 import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
-import { formatPageName } from '../utils/formatPageName';
 import { Fab, Button, IconButton, Badge, Input, ActionMenu, ActionMenuItem, Dialog, Field } from './ui';
 import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
 import ErrorToast from './ErrorToast';
 import ConfirmDialog from './ConfirmDialog';
+import ArchiveDialog from './ArchiveDialog';
 import MoveDialog from './MoveDialog';
 import octopusMascot from '../assets/octopus-mascot.webp';
 
@@ -260,7 +260,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   const [showMoveDialog, setShowMoveDialog] = useState(false);
   const [selectedPages, setSelectedPages] = useState<Set<string>>(new Set());
   const [hoveredPage, setHoveredPage] = useState<string | null>(null);
-  const [showConfirm, setShowConfirm] = useState(false);
+  // Pages waiting in the archive dialog; 'single' is the open page, 'bulk' the selection.
+  const [archiveTarget, setArchiveTarget] = useState<{ paths: string[]; mode: 'single' | 'bulk' } | null>(null);
+  const [archiving, setArchiving] = useState(false);
   const [showBulkMoveDialog, setShowBulkMoveDialog] = useState(false);
 
   // Frontmatter inline editing
@@ -619,35 +621,46 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
     await handleAddTag(tag);
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!selectedPage) return;
-    if (!window.confirm(`Move '${formatPageName(selectedPage)}' to archive?`)) return;
+    setArchiveTarget({ paths: [selectedPage], mode: 'single' });
+  };
 
+  const archivePages = async (unlink: boolean) => {
+    if (!archiveTarget) return;
+    if (archiveTarget.mode === 'bulk') return handleBulkArchivePages(unlink);
+    const path = archiveTarget.paths[0];
     try {
+      setArchiving(true);
       setIsDeleting(true);
-      const response = await fetch(`${API_BASE}/pages/${encodeURIComponent(selectedPage)}`, {
+      const response = await fetch(`${API_BASE}/pages/${encodeURIComponent(path)}?unlink=${unlink}`, {
         method: 'DELETE',
       });
-      if (!response.ok) throw new Error('Failed to delete page');
+      if (!response.ok) throw new Error('Failed to archive the page');
 
-      setSelectedPage(null);
-      setContent(null);
-      setIsSystemPage(false);
+      setArchiveTarget(null);
+      if (selectedPage === path) {
+        setSelectedPage(null);
+        setContent(null);
+        setIsSystemPage(false);
+      }
       fetchPages();
     } catch (err: any) {
+      setArchiveTarget(null);
       setError(err.message);
     } finally {
+      setArchiving(false);
       setIsDeleting(false);
     }
   };
 
-  const handleBulkArchivePages = async () => {
-    setShowConfirm(false);
+  const handleBulkArchivePages = async (unlink: boolean) => {
+    setArchiving(true);
     try {
       const res = await fetch(`${API_BASE}/pages/bulk`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paths: Array.from(selectedPages) }),
+        body: JSON.stringify({ paths: Array.from(selectedPages), unlink }),
       });
       const data = await res.json();
       if (data.errors?.length) {
@@ -663,6 +676,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       fetchPages();
     } catch {
       setError('Failed to archive selected pages');
+    } finally {
+      setArchiving(false);
+      setArchiveTarget(null);
     }
   };
 
@@ -1269,7 +1285,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                 icon={bulkIcons ? <MoveRight className="w-3.5 h-3.5" /> : undefined}>Move</Button>
               <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="secondary" onClick={handleBulkDownloadPages}
                 icon={bulkIcons ? <Download className="w-3.5 h-3.5" /> : undefined}>Download</Button>
-              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="danger" onClick={() => setShowConfirm(true)}
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="danger" onClick={() => setArchiveTarget({ paths: Array.from(selectedPages), mode: 'bulk' })}
                 icon={bulkIcons ? <Trash2 className="w-3.5 h-3.5" /> : undefined}>Archive</Button>
             </div>
           </div>
@@ -2076,7 +2092,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
               <ActionMenu title={`${selectedPages.size} selected`}>
                 <ActionMenuItem tone="accent" icon={<MoveRight className="w-4 h-4" />} onClick={() => { setShowBulkMoveDialog(true); setShowActionMenu(false); }}>Move selected</ActionMenuItem>
                 <ActionMenuItem icon={<Download className="w-4 h-4" />} onClick={() => { handleBulkDownloadPages(); setShowActionMenu(false); }}>Download selected</ActionMenuItem>
-                <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => { setShowConfirm(true); setShowActionMenu(false); }}>Archive selected</ActionMenuItem>
+                <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => { setArchiveTarget({ paths: Array.from(selectedPages), mode: 'bulk' }); setShowActionMenu(false); }}>Archive selected</ActionMenuItem>
               </ActionMenu>
             )
           )}
@@ -2173,13 +2189,13 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
         />
       )}
 
-      {showConfirm && (
-        <ConfirmDialog
-          title={`Archive ${selectedPages.size} page${selectedPages.size === 1 ? '' : 's'}?`}
-          message="You can restore them from the Archive view."
-          confirmLabel="Archive"
-          onConfirm={handleBulkArchivePages}
-          onCancel={() => setShowConfirm(false)}
+      {archiveTarget && (
+        <ArchiveDialog
+          paths={archiveTarget.paths}
+          labelFor={pageLabel}
+          busy={archiving}
+          onConfirm={archivePages}
+          onCancel={() => setArchiveTarget(null)}
         />
       )}
 
