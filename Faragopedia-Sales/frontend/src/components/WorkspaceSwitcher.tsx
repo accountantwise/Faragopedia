@@ -69,12 +69,14 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
         {/* Trigger button */}
         <button
           onClick={() => { setOpen(prev => !prev); setContextMenuId(null); }}
-          className="w-full flex items-center gap-3 px-6 py-4 text-left hover:bg-gray-700 transition-colors border-b border-gray-700"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className="focus-ring w-full h-14 flex items-center gap-3 px-4 text-left hover:bg-gray-700/70 transition-colors border-b border-gray-700"
         >
-          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shrink-0">
-            <img src={octopusMark} alt="" aria-hidden="true" className="w-6 h-6" />
+          <div className="w-7 h-7 bg-blue-600 rounded-control flex items-center justify-center shrink-0">
+            <img src={octopusMark} alt="" aria-hidden="true" className="w-5 h-5" />
           </div>
-          <span className="flex-grow font-bold text-xl truncate">{displayName}</span>
+          <span className="flex-grow font-semibold text-base truncate">{displayName}</span>
           <ChevronDown
             className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           />
@@ -82,14 +84,14 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
 
         {/* Dropdown */}
         {open && (
-          <div className="absolute left-0 right-0 bg-gray-700 border border-gray-600 rounded-b-lg shadow-xl z-50">
+          <div className="absolute left-2 right-2 mt-1 p-1 bg-gray-700 border border-gray-600 rounded-surface shadow-xl z-50">
 
             {/* Active workspaces */}
             {activeWorkspaces.map(ws => (
               <div key={ws.id} className="relative group flex items-center">
                 <button
                   onClick={() => { onSwitch(ws.id); setOpen(false); }}
-                  className="flex-grow flex items-center justify-between px-4 py-3 text-left text-sm hover:bg-gray-600 transition-colors min-w-0"
+                  className="focus-ring flex-grow flex items-center justify-between px-3 h-9 rounded-control text-left text-sm hover:bg-gray-600 transition-colors min-w-0"
                 >
                   <span className="truncate">{ws.name}</span>
                   {ws.id === activeWorkspaceId && (
@@ -100,7 +102,8 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                 {/* Context menu trigger */}
                 <button
                   onClick={e => handleContextMenu(e, ws.id)}
-                  className="px-2 py-3 text-gray-400 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                  className="focus-ring px-2 h-9 rounded-control text-gray-400 hover:text-white hover:bg-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition shrink-0"
+                  aria-label={`Options for ${ws.name}`}
                   title="More options"
                 >
                   <MoreHorizontal className="w-4 h-4" />
@@ -108,7 +111,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
 
                 {/* Context menu popover */}
                 {contextMenuId === ws.id && (
-                  <div className="absolute right-0 top-full mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl z-10 w-40 py-1">
+                  <div className="absolute right-0 top-full mt-1 bg-gray-800 border border-gray-600 rounded-surface shadow-xl z-10 w-44 p-1">
                     <button
                       onClick={e => {
                         e.stopPropagation();
@@ -116,7 +119,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                         setContextMenuId(null);
                         setOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-700 transition-colors"
+                      className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                       Rename
@@ -128,7 +131,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                         setContextMenuId(null);
                         setOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-700 transition-colors"
+                      className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                     >
                       <Copy className="w-4 h-4" />
                       Duplicate
@@ -137,7 +140,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                       <button
                         disabled
                         title="Switch to another workspace first"
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-500 cursor-not-allowed"
+                        className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-gray-500 cursor-not-allowed"
                       >
                         <Archive className="w-4 h-4" />
                         Archive
@@ -149,7 +152,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                           onArchive(ws.id);
                           setContextMenuId(null);
                         }}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-700 transition-colors"
+                        className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                       >
                         <Archive className="w-4 h-4" />
                         Archive
@@ -162,33 +165,35 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
 
             {/* Archived section */}
             {archivedWorkspaces.length > 0 && (
-              <div className="border-t border-gray-600">
+              <div className="border-t border-gray-600 mt-1 pt-1">
                 <button
                   onClick={() => setArchivedExpanded(prev => !prev)}
-                  className="w-full flex items-center justify-between px-4 py-2 text-xs text-gray-400 hover:bg-gray-600 transition-colors"
+                  aria-expanded={archivedExpanded}
+                  className="focus-ring w-full flex items-center justify-between px-3 h-8 rounded-control text-xs font-medium text-gray-400 hover:bg-gray-600 transition-colors"
                 >
                   <span>Archived · {archivedWorkspaces.length}</span>
                   <ChevronRight className={`w-3 h-3 transition-transform ${archivedExpanded ? 'rotate-90' : ''}`} />
                 </button>
 
                 {archivedExpanded && archivedWorkspaces.map(ws => (
-                  <div key={ws.id} className="relative group flex items-center bg-gray-750">
-                    <span className="flex-grow px-4 py-2 text-sm text-gray-400 truncate">{ws.name}</span>
+                  <div key={ws.id} className="relative group flex items-center ">
+                    <span className="flex-grow px-3 py-2 text-sm text-gray-400 truncate">{ws.name}</span>
                     <button
                       onClick={e => handleContextMenu(e, ws.id)}
-                      className="px-2 py-2 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                      className="focus-ring px-2 h-8 rounded-control text-gray-500 hover:text-white hover:bg-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition shrink-0"
+                      aria-label={`Options for ${ws.name}`}
                     >
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
                     {contextMenuId === ws.id && (
-                      <div className="absolute right-0 top-full mt-1 bg-gray-800 border border-gray-600 rounded-lg shadow-xl z-10 w-40 py-1">
+                      <div className="absolute right-0 top-full mt-1 bg-gray-800 border border-gray-600 rounded-surface shadow-xl z-10 w-44 p-1">
                         <button
                           onClick={e => {
                             e.stopPropagation();
                             onUnarchive(ws.id);
                             setContextMenuId(null);
                           }}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-gray-700 transition-colors"
+                          className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                         >
                           <RotateCcw className="w-4 h-4" />
                           Restore
@@ -201,7 +206,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                             setContextMenuId(null);
                             setOpen(false);
                           }}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-400 hover:bg-gray-700 hover:text-red-300 transition-colors"
+                          className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-red-400 hover:bg-gray-700 hover:text-red-300 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                           Delete permanently
@@ -214,13 +219,13 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
             )}
 
             {/* New workspace */}
-            <div className="border-t border-gray-600">
+            <div className="border-t border-gray-600 mt-1 pt-1">
               <button
                 onClick={() => { onNewWorkspace(); setOpen(false); }}
-                className="w-full flex items-center gap-2 px-4 py-3 text-sm text-blue-400 hover:bg-gray-600 transition-colors"
+                className="focus-ring w-full flex items-center gap-2 px-3 h-9 rounded-control text-sm font-medium text-blue-400 hover:bg-gray-600 transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                New Workspace
+                New workspace
               </button>
             </div>
           </div>
