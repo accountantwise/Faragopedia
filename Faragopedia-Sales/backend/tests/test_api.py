@@ -29,7 +29,7 @@ def client(tmp_path):
     for sub in ["clients", "prospects", "contacts", "photographers", "productions"]:
         (wiki_dir / sub).mkdir()
 
-    from agent.wiki_manager import FixReport, Snapshot
+    from agent.wiki_manager import FixReport, Snapshot, FixPlan, EditPreview, FixEdit
     from api.routes import set_wiki_manager
 
     mock_wm = MagicMock()
@@ -58,11 +58,19 @@ def client(tmp_path):
     mock_wm.delete_folder = AsyncMock()
     mock_wm.rename_folder = AsyncMock()
     mock_wm.move_page = AsyncMock(return_value="prospects/test-page.md")
-    mock_wm.fix_lint_findings = AsyncMock(return_value=FixReport(
+    mock_wm.plan_lint_fixes = AsyncMock(return_value=FixPlan(
+        previews=[EditPreview(edit=FixEdit(op="create_page", page="concepts/e-sign.md", content="# E"),
+                              ok=True, diff=["+# E"])],
+        skipped=[], summary="1 edit for 1 finding.",
+    ))
+    mock_wm.preview_edits.return_value = [
+        EditPreview(edit=FixEdit(op="set_field", page="companies/a.md", field="x", value="1"), ok=True, diff=["+x: \"1\""])]
+    mock_wm.apply_edits = AsyncMock(return_value=FixReport(
         files_changed=["concepts/e-sign.md"],
         skipped=[],
-        summary="Fixed 1 finding.",
+        summary="Applied 1 edit(s) to 1 page(s).",
         snapshot_id="20260420-143201",
+        applied=[0],
     ))
     mock_wm.list_snapshots.return_value = [
         Snapshot(id="20260420-143201", label="pre-lint 2026-04-20 14:32", created_at="2026-04-20T14:32:01", file_count=5)
@@ -187,7 +195,7 @@ def test_create_page_dynamic_entity_type(client):
     assert response.status_code in (200, 400, 500)
 
 
-def test_lint_fix_endpoint(client):
+def test_lint_fix_plan_endpoint(client):
     payload = {
         "findings": [
             {
@@ -199,17 +207,27 @@ def test_lint_fix_endpoint(client):
             }
         ]
     }
-    response = client.post("/api/lint/fix", json=payload)
+    response = client.post("/api/lint/fix/plan", json=payload)
     assert response.status_code == 200
     data = response.json()
-    assert "files_changed" in data
-    assert "snapshot_id" in data
-    assert data["snapshot_id"] == "20260420-143201"
+    assert data["previews"][0]["edit"]["page"] == "concepts/e-sign.md"
+    assert data["previews"][0]["ok"] is True
 
 
-def test_lint_fix_empty_findings(client):
-    response = client.post("/api/lint/fix", json={"findings": []})
+def test_lint_fix_plan_empty_findings(client):
+    response = client.post("/api/lint/fix/plan", json={"findings": []})
     assert response.status_code == 422
+
+
+def test_lint_fix_preview_and_apply(client):
+    edit = {"op": "set_field", "page": "companies/a.md", "field": "x", "value": "1"}
+    r = client.post("/api/lint/fix/preview", json={"edits": [edit]})
+    assert r.status_code == 200 and r.json()[0]["ok"] is True
+    r = client.post("/api/lint/fix/apply", json={"edits": [edit]})
+    assert r.status_code == 200
+    assert r.json()["snapshot_id"] == "20260420-143201" and r.json()["applied"] == [0]
+    assert client.post("/api/lint/fix/apply", json={"edits": []}).status_code == 422
+    assert client.post("/api/lint/fix/apply", json={"edits": [{"op": "nope", "page": "a.md"}]}).status_code == 422
 
 
 def test_list_snapshots_endpoint(client):

@@ -6,7 +6,7 @@ filed as contacts). They run on whatever folders exist and do nothing for wikis 
 contacts/companies/callsheets folders.
 
 Findings are tagged "Data rule:" and are never sent to the LLM fixer (see
-WikiManager.fix_lint_findings): the fix for a junk page is upstream — re-parse, merge or
+WikiManager.plan_lint_fixes): the fix for a junk page is upstream — re-parse, merge or
 archive by hand — and an LLM rewrite would only hide it.
 """
 from __future__ import annotations

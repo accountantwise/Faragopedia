@@ -5,7 +5,7 @@ import pytest
 from unittest.mock import patch, MagicMock, AsyncMock
 from agent.wiki_manager import (
     WikiManager, WikiPage, FaragoIngestionResult, LintFinding, LintReport,
-    LintFixPlan, FixReport, Snapshot
+    LintEditPlan, FixEdit, FixReport, Snapshot
 )
 
 @pytest.fixture(autouse=True)
@@ -263,15 +263,14 @@ def test_lint_finding_fix_fields_default():
     assert finding.fix_description == ""
 
 
-def test_lint_fix_plan_model():
-    from agent.wiki_manager import LintFixPlan
-    plan = LintFixPlan(
-        pages=[WikiPage(path="concepts/e-sign.md", content="# E-Sign\n\nStub.", action="create")],
+def test_lint_edit_plan_model():
+    plan = LintEditPlan(
+        edits=[FixEdit(op="create_page", page="concepts/e-sign.md", content="# E-Sign\n\nStub.")],
         skipped=["needs_source: Whitmore bottleneck pages"],
-        summary="Fixed 1 finding: created 1 stub.",
+        summary="1 edit for 1 finding.",
     )
-    assert len(plan.pages) == 1
-    assert plan.pages[0].path == "concepts/e-sign.md"
+    assert plan.edits[0].page == "concepts/e-sign.md"
+    assert plan.edits[0].field == ""
     assert len(plan.skipped) == 1
 
 
@@ -1032,7 +1031,7 @@ def test_delete_snapshot(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_fix_lint_findings(tmp_path):
+async def test_plan_then_apply_lint_fixes(tmp_path):
     schema_dir = tmp_path / "schema"
     schema_dir.mkdir()
     (schema_dir / "SCHEMA.md").write_text("# Schema")
@@ -1040,7 +1039,8 @@ async def test_fix_lint_findings(tmp_path):
     wiki = tmp_path / "wiki"
     wiki.mkdir()
     (wiki / "clients").mkdir()
-    (wiki / "clients" / "acme.md").write_text("---\ntype: client\nname: Acme\n---\n# Acme\n")
+    (wiki / "concepts").mkdir()
+    (wiki / "clients" / "acme.md").write_text("---\ntype: client\nname: Acme\n---\n# Acme\n\nUses e-sign.\n")
     snapshots = tmp_path / "snapshots"
 
     with patch('agent.wiki_manager.WikiManager._init_llm', return_value=MagicMock()):
@@ -1051,37 +1051,38 @@ async def test_fix_lint_findings(tmp_path):
             schema_dir=str(schema_dir),
         )
 
-    mock_fix_plan = LintFixPlan(
-        pages=[WikiPage(
-            path="concepts/e-sign.md",
-            content="---\ntype: concept\nname: E-Sign\n---\n# E-Sign\n\nStub page.\n",
-            action="create",
-        )],
+    plan = LintEditPlan(
+        edits=[
+            FixEdit(op="create_page", page="concepts/e-sign.md",
+                    content="---\ntype: concept\nname: E-Sign\n---\n# E-Sign\n\nStub page.\n", finding=1),
+            FixEdit(op="replace_text", page="clients/acme.md", old="Uses e-sign.",
+                    new="Uses [[concepts/e-sign|e-sign]].", finding=1),
+            FixEdit(op="replace_text", page="clients/acme.md", old="not on the page", new="x", finding=1),
+        ],
         skipped=[],
-        summary="Fixed 1 finding: created 1 stub.",
+        summary="3 edits for 1 finding.",
     )
+    findings = [LintFinding(severity="suggestion", page="global", description="E-sign concept page is missing.",
+                            fix_confidence="stub", fix_description="Create a stub concepts/e-sign.md page.")]
 
-    findings = [
-        LintFinding(
-            severity="suggestion",
-            page="global",
-            description="E-sign concept page is missing.",
-            fix_confidence="stub",
-            fix_description="Create a stub concepts/e-sign.md page.",
-        )
-    ]
+    with patch.object(manager, '_run_fix_llm', new_callable=AsyncMock, return_value=plan):
+        fix_plan = await manager.plan_lint_fixes(findings)
 
-    with patch.object(manager, '_run_fix_llm', new_callable=AsyncMock) as mock_fix_llm:
-        mock_fix_llm.return_value = mock_fix_plan
-        report = await manager.fix_lint_findings(findings)
+    # Planning writes nothing.
+    assert not (wiki / "concepts" / "e-sign.md").exists()
+    assert [p.ok for p in fix_plan.previews] == [True, True, False]
+    assert "+Uses [[concepts/e-sign|e-sign]]." in fix_plan.previews[1].diff
+    assert "isn't on the page" in fix_plan.previews[2].error
 
+    report = await manager.apply_edits([p.edit for p in fix_plan.previews])
     assert isinstance(report, FixReport)
-    assert "concepts/e-sign.md" in report.files_changed
-    assert report.snapshot_id != ""
+    assert report.files_changed == ["clients/acme.md", "concepts/e-sign.md"]
+    assert report.applied == [0, 1] and len(report.skipped) == 1
+    assert report.summary == "Applied 2 edits to 2 pages; 1 skipped."
     assert (snapshots / f"{report.snapshot_id}.zip").exists()
     assert (wiki / "concepts" / "e-sign.md").exists()
-    log_content = (wiki / "log.md").read_text()
-    assert "lint-fix" in log_content
+    assert "Uses [[concepts/e-sign|e-sign]]." in (wiki / "clients" / "acme.md").read_text()
+    assert "lint-fix" in (wiki / "log.md").read_text()
 
 
 def test_rebuild_search_index_creates_index_md(temp_dirs):

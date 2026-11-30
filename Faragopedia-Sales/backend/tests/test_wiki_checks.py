@@ -170,6 +170,6 @@ async def test_rule_findings_never_reach_the_llm_fixer(tmp_path, wiki):
     f = LintFinding(severity="error", page="contacts/x.md", description="Links to 1 page(s) that do not exist",
                     fix_confidence="needs_source", check="broken_link", source="rule")
     with patch.object(m, "_run_fix_llm", new_callable=AsyncMock) as fixer:
-        report = await m.fix_lint_findings([f])
+        plan = await m.plan_lint_fixes([f])
     fixer.assert_not_called()
-    assert report.files_changed == []
+    assert plan.previews == []
