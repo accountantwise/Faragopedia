@@ -175,6 +175,16 @@ Instructions:
 9. Write a one-line summary (e.g. "Fixed 3 findings: updated 2 pages, created 1 stub")."""
 
 
+# Every [[wikilink]] form: [[x]], [[x.md]], [[x#Heading]], [[x|Alias]], [[x#H|Alias]].
+# Groups: target, heading (with #), alias (without |).
+WIKILINK_RE = re.compile(r"\[\[([^\]|#]+?)(#[^\]|]*)?(?:\|([^\]]*))?\]\]")
+
+
+def _link_target(raw: str) -> str:
+    t = raw.strip()
+    return t[:-3] if t.endswith(".md") else t
+
+
 # Largest wiki (in estimated tokens) the one-request AI lint will try. Claude Haiku 4.5
 # reads 200k; leave room for the system prompt and the reply.
 LINT_MAX_TOKENS = int(os.getenv("LINT_MAX_TOKENS", "150000"))
@@ -1273,7 +1283,14 @@ class WikiManager:
                         f.write(new_content)
 
     def _rewrite_wikilinks_specific(self, old_ref: str, new_ref: str):
-        """Rewrite a specific [[old_ref]] wikilink to [[new_ref]] across all pages."""
+        """Point every link to old_ref at new_ref across all pages, keeping any heading
+        or alias ([[old|Name]] -> [[new|Name]]). The .md form becomes the plain form."""
+        def swap(m):
+            if _link_target(m.group(1)) != old_ref:
+                return m.group(0)
+            alias = f"|{m.group(3)}" if m.group(3) is not None else ""
+            return f"[[{new_ref}{m.group(2) or ''}{alias}]]"
+
         for root, _dirs, files in os.walk(self.wiki_dir):
             for fname in files:
                 if not fname.endswith(".md"):
@@ -1281,7 +1298,7 @@ class WikiManager:
                 fpath = os.path.join(root, fname)
                 with open(fpath, "r", encoding="utf-8") as f:
                     content = f.read()
-                new_content = content.replace(f"[[{old_ref}]]", f"[[{new_ref}]]")
+                new_content = WIKILINK_RE.sub(swap, content)
                 if new_content != content:
                     with open(fpath, "w", encoding="utf-8") as f:
                         f.write(new_content)
@@ -1425,8 +1442,14 @@ class WikiManager:
         self._rebuild_search_index()
         return new_rel
 
-    async def archive_page(self, page_path: str):
-        """Move a wiki page to the archive."""
+    async def archive_page(self, page_path: str, unlink: bool = False,
+                           skip: set[str] = frozenset()) -> dict:
+        """Move a wiki page to the archive.
+
+        unlink=True also turns every link to it on other pages into plain text (the
+        sentence stays) and records each changed line, so restore_page(relink=True) can
+        put the links back. `skip`: pages being archived in the same batch, left alone.
+        """
         src = os.path.join(self.wiki_dir, page_path.replace("/", os.sep))
         dest = os.path.join(self.archive_wiki_dir, page_path.replace("/", os.sep))
         async with self._write_lock:
@@ -1437,10 +1460,21 @@ class WikiManager:
                 base, ext = os.path.splitext(dest)
                 timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
                 dest = f"{base}_{timestamp}{ext}"
+            edits = self._unlink_refs(page_path, skip) if unlink else {}
             shutil.move(src, dest)
+            archived = os.path.relpath(dest, self.archive_wiki_dir).replace(os.sep, "/")
+            if edits:
+                records = self._load_unlinked()
+                records[archived] = {"page": page_path, "at": datetime.datetime.now().isoformat(),
+                                     "edits": edits}
+                self._save_unlinked(records)
             self.update_index()
-            self._append_to_log("archive", f"Archived {page_path}")
+            n_links = sum(len(v) for v in edits.values())
+            note = f"; unlinked {n_links} link(s) on {len(edits)} page(s)" if edits else ""
+            self._append_to_log("archive", f"Archived {page_path}{note}")
         self._rebuild_search_index()
+        return {"archived_as": archived, "unlinked_pages": sorted(edits),
+                "unlinked_links": sum(len(v) for v in edits.values())}
 
     async def archive_source(self, filename: str):
         """Move a source file to the archive."""
@@ -1460,25 +1494,60 @@ class WikiManager:
             shutil.move(src, dest)
             self._append_to_log("archive", f"Archived source {filename}")
 
-    async def restore_page(self, filename: str):
-        """Move an archived wiki page back to the main wiki directory."""
+    async def restore_page(self, filename: str, relink: bool = False) -> dict:
+        """Move an archived wiki page back to the main wiki directory.
+
+        relink=True puts back the links archiving turned into plain text. A line is only
+        restored if it is still exactly as archiving left it, so later edits are never
+        overwritten; those links are counted in not_relinked. Links can only be put back
+        when the page returns to its original path.
+        """
         src = os.path.join(self.archive_wiki_dir, filename)
-        dest = os.path.join(self.wiki_dir, filename)
-        
+        records = self._load_unlinked()
+        rec = records.get(filename)
+        original = (rec or {}).get("page") or filename
+        dest = os.path.join(self.wiki_dir, original.replace("/", os.sep))
+        relinked = not_relinked = 0
+
         async with self._write_lock:
             if not os.path.exists(src):
                 raise FileNotFoundError(f"Archived page not found: {filename}")
 
             # Handle collision in wiki_dir
             if os.path.exists(dest):
-                base, ext = os.path.splitext(filename)
+                base, ext = os.path.splitext(original)
                 timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
                 dest = os.path.join(self.wiki_dir, f"{base}_{timestamp}{ext}")
 
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
             shutil.move(src, dest)
+            restored = os.path.relpath(dest, self.wiki_dir).replace(os.sep, "/")
+            if rec:
+                for source, pairs in (rec.get("edits") or {}).items():
+                    if not relink or restored != original:
+                        not_relinked += len(pairs)
+                        continue
+                    path = os.path.join(self.wiki_dir, source.replace("/", os.sep))
+                    if not os.path.exists(path):
+                        not_relinked += len(pairs)
+                        continue
+                    with open(path, encoding="utf-8") as f:
+                        lines = f.read().split("\n")
+                    for before, after in pairs:
+                        if after in lines:
+                            lines[lines.index(after)] = before
+                            relinked += 1
+                        else:
+                            not_relinked += 1
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write("\n".join(lines))
+                del records[filename]
+                self._save_unlinked(records)
             self.update_index()
-            self._append_to_log("restore", f"Restored {filename}")
+            note = f"; relinked {relinked} link(s)" if relinked else ""
+            self._append_to_log("restore", f"Restored {filename}{note}")
         self._rebuild_search_index()
+        return {"restored_as": restored, "relinked": relinked, "not_relinked": not_relinked if relink else 0}
 
     async def restore_source(self, filename: str):
         """Move an archived source file back to the main sources directory."""
@@ -1504,6 +1573,9 @@ class WikiManager:
         if not os.path.exists(path):
             raise FileNotFoundError(f"Archived page not found: {filename}")
         os.remove(path)
+        records = self._load_unlinked()
+        if records.pop(filename, None) is not None:
+            self._save_unlinked(records)
         self._append_to_log("delete_permanent", f"Permanently deleted archived {filename}")
 
     async def delete_archived_source(self, filename: str):
@@ -1681,8 +1753,6 @@ class WikiManager:
         """
         # Build the link target string (without .md)
         target_ref = page_path[:-3] if page_path.endswith(".md") else page_path
-
-        wiki_link_pattern = re.compile(r"\[\[(.*?)\]\]")
         backlinks = []
 
         for root, _dirs, files in os.walk(self.wiki_dir):
@@ -1695,12 +1765,89 @@ class WikiManager:
                 full_path = os.path.join(root, filename)
                 with open(full_path, "r", encoding="utf-8") as f:
                     content = f.read()
-                for link in wiki_link_pattern.findall(content):
-                    if link == target_ref:
-                        backlinks.append(rel)
-                        break
+                if any(_link_target(m.group(1)) == target_ref for m in WIKILINK_RE.finditer(content)):
+                    backlinks.append(rel)
 
         return sorted(backlinks)
+
+    # ---- archive cleans up its links (roadmap 12 part 1b) ------------------------------
+
+    @property
+    def _unlinked_path(self) -> str:
+        return os.path.join(self.archive_wiki_dir, ".unlinked.json")
+
+    def _load_unlinked(self) -> dict:
+        try:
+            with open(self._unlinked_path, encoding="utf-8") as f:
+                return json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def _save_unlinked(self, data: dict) -> None:
+        os.makedirs(self.archive_wiki_dir, exist_ok=True)
+        tmp = self._unlinked_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+        os.replace(tmp, self._unlinked_path)
+
+    def _display_name(self, page_path: str) -> str:
+        """Frontmatter name, else the slug in title case: the plain text a link becomes."""
+        try:
+            fm, _ = self._parse_frontmatter(self.get_page_content(page_path))
+            name = str(fm.get("name") or "").strip()
+            if name:
+                return name
+        except Exception:
+            pass
+        slug = page_path.rsplit("/", 1)[-1].removesuffix(".md")
+        return slug.replace("-", " ").replace("_", " ").title()
+
+    def _unlink_refs(self, page_path: str, skip: set[str] = frozenset()) -> dict[str, list[list[str]]]:
+        """Turn every link to page_path into plain text (its alias, else the page's name)
+        on all other pages. Returns {source page: [[line before, line after], ...]}.
+        Pages in `skip` (also being archived) are left alone. Caller holds the write lock."""
+        target_ref = page_path.removesuffix(".md")
+        plain = self._display_name(page_path)
+
+        def unlink(m):
+            if _link_target(m.group(1)) != target_ref:
+                return m.group(0)
+            return (m.group(3) or "").strip() or plain
+
+        edits: dict[str, list[list[str]]] = {}
+        for source in self.get_backlinks(page_path):
+            if source in skip:
+                continue
+            path = os.path.join(self.wiki_dir, source.replace("/", os.sep))
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().split("\n")
+            changed = []
+            for i, line in enumerate(lines):
+                new = WIKILINK_RE.sub(unlink, line)
+                if new != line:
+                    changed.append([line, new])
+                    lines[i] = new
+            if changed:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines))
+                edits[source] = changed
+        return edits
+
+    def get_backlinks_for(self, page_paths: list[str]) -> dict[str, list[str]]:
+        """Backlinks per page, ignoring links from pages in the same set (they are
+        leaving too). For the archive dialog."""
+        leaving = set(page_paths)
+        return {p: [b for b in self.get_backlinks(p) if b not in leaving] for p in page_paths}
+
+    def list_unlinked(self) -> dict[str, dict]:
+        """{archived filename: {"page", "links", "pages"}} for archived pages whose links
+        were turned into plain text and can be put back on restore."""
+        out = {}
+        for archived, rec in self._load_unlinked().items():
+            edits = rec.get("edits") or {}
+            out[archived] = {"page": rec.get("page", archived), "pages": len(edits),
+                             "links": sum(len(v) for v in edits.values())}
+        return out
 
     def get_link_graph(self) -> dict:
         """Build the full wikilink graph in a single pass over the wiki.

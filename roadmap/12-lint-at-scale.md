@@ -7,7 +7,7 @@
 | Dependencies | None. Part 3 reuses the page metadata from roadmap 11 part A (`changed_at`) and the operation toasts |
 | Repo | `Faragopedia-Sales` |
 | Branches touched | `feature/lint-code-checks` (part 1), then one branch per part |
-| Review status | **IN PROGRESS.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1: `feature/lint-code-checks`. Code anchors checked against `main` at `fbe0e0e`. |
+| Review status | **IN PROGRESS.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1 shipped 2026-11-30 (PR #71). Part 1b: `feature/archive-unlink`. Code anchors checked against `main` at `fbe0e0e`. |
 
 ## Goal
 

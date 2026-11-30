@@ -38,7 +38,7 @@ def client(tmp_path):
     mock_wm.get_backlinks.return_value = []
     mock_wm.save_page_content = AsyncMock(return_value=[])
     mock_wm.auto_rename_if_untitled = AsyncMock(return_value=None)
-    mock_wm.archive_page = AsyncMock()
+    mock_wm.archive_page = AsyncMock(return_value={"archived_as": "clients/test-page.md", "unlinked_pages": [], "unlinked_links": 0})
     mock_wm.create_new_page = AsyncMock(return_value="clients/Untitled.md")
     mock_wm.run_checks.return_value = MagicMock(
         model_dump=lambda: {"findings": [], "summary": "No problems found by the checks."})
@@ -300,3 +300,25 @@ def test_lint_checks_endpoint(client):
     response = client.post("/api/lint/checks")
     assert response.status_code == 200
     assert response.json() == {"findings": [], "summary": "No problems found by the checks."}
+
+
+def test_archive_with_unlink_and_restore_with_relink_pass_through(client):
+    import api.routes as routes
+    wm = routes._wiki_manager
+    wm.archive_page = AsyncMock(return_value={"archived_as": "clients/test-page.md",
+                                              "unlinked_pages": ["clients/other.md"], "unlinked_links": 2})
+    r = client.delete("/api/pages/clients/test-page.md?unlink=true")
+    assert r.status_code == 200 and r.json()["unlinked_links"] == 2
+    wm.archive_page.assert_awaited_with("clients/test-page.md", unlink=True)
+
+    wm.restore_page = AsyncMock(return_value={"restored_as": "clients/test-page.md", "relinked": 2, "not_relinked": 0})
+    r = client.post("/api/archive/pages/clients/test-page.md/restore?relink=true")
+    assert r.status_code == 200 and r.json()["relinked"] == 2
+    wm.restore_page.assert_awaited_with("clients/test-page.md", relink=True)
+
+    wm.get_backlinks_for = MagicMock(return_value={"clients/test-page.md": ["clients/other.md"]})
+    r = client.post("/api/pages/backlinks", json={"paths": ["clients/test-page.md"]})
+    assert r.json() == {"clients/test-page.md": ["clients/other.md"]}
+
+    r = client.request("DELETE", "/api/pages/bulk", json={"paths": ["clients/test-page.md"], "unlink": True})
+    assert r.json()["unlinked_links"] == 2
