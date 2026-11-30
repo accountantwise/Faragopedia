@@ -2,6 +2,7 @@ export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from '.
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Fab } from './Fab';
 export { ActionMenu, ActionMenuItem } from './ActionMenu';
+export { Dialog, Field } from './Dialog';
 export { Badge, type BadgeTone } from './Badge';
 export { Input, Select, Checkbox } from './Input';
 export { Tooltip } from './Tooltip';
