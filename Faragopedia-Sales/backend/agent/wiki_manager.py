@@ -10,7 +10,7 @@ import zipfile
 from pydantic import BaseModel, Field
 from typing import List, Dict, Literal
 from agent.schema_builder import discover_entity_types, build_schema_md, bootstrap_type_yamls
-from agent import data_lint, wiki_checks
+from agent import data_lint, wiki_checks, fix_edits
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -58,31 +58,71 @@ class FaragoIngestionResult(BaseModel):
     pages: List[WikiPage] = Field(description="All wiki pages to create or update")
     log_entry: str = Field(description="2-3 line summary of what was ingested, for log.md")
 
-class LintFinding(BaseModel):
+class FixEdit(BaseModel):
+    """One small, exact change to a page (roadmap 12 part 2). Code applies it; a person
+    approves it first. Fields that don't apply to the op stay empty."""
+    op: Literal["set_field", "replace_text", "retarget_link", "remove_link", "create_page"] = Field(
+        description="set_field | replace_text | retarget_link | remove_link | create_page")
+    page: str = Field(description="Page to change or create, e.g. 'companies/acme.md'")
+    field: str = Field(default="", description="set_field: the frontmatter field name")
+    value: str = Field(default="", description="set_field: the new value as text; for a list field a JSON list such as [\"a\", \"b\"]")
+    old: str = Field(default="", description="replace_text: exact text copied from the page, long enough to appear only once")
+    new: str = Field(default="", description="replace_text: the text to put in its place")
+    target: str = Field(default="", description="retarget_link/remove_link: the page the links point at now, e.g. 'events/old-show'")
+    new_target: str = Field(default="", description="retarget_link: the page the links should point at")
+    content: str = Field(default="", description="create_page: the whole new page, frontmatter included")
+    reason: str = Field(default="", description="One short sentence: what this edit fixes")
+    finding: int = Field(default=0, description="Number of the finding this edit fixes (from the list you were given)")
+
+class LintFindingBase(BaseModel):
+    """What the AI review returns for a finding."""
     severity: str = Field(description="'error', 'warning', or 'suggestion'")
     page: str = Field(description="Affected page path (e.g. 'clients/louis-vuitton.md') or 'global'")
     description: str = Field(description="Description of the issue or suggestion")
     fix_confidence: Literal["full", "stub", "needs_source"] = Field(default="stub", description="'full' (LLM can resolve from existing context), 'stub' (LLM creates a starting-point), or 'needs_source' (requires ingesting new source material first)")
     fix_description: str = Field(default="", description="Plain-English sentence describing what applying the fix will do")
-    # Set by the app, not the LLM: which check produced it, and whether it came from the
-    # code checks ('rule', fixed by hand) or the AI review ('ai', can go to the fixer).
-    check: str = Field(default="ai", description="Always 'ai'.")
-    source: Literal["ai", "rule"] = Field(default="ai", description="Always 'ai'.")
+
+class LintFinding(LintFindingBase):
+    # Set by the app, not the LLM: which check produced it, whether it came from the code
+    # checks ('rule', fixed by hand or by its quick fix) or the AI review ('ai', can go to
+    # the fixer), and for some rule findings a ready-made fix (`edits`, button `quick_fix`).
+    check: str = "ai"
+    source: Literal["ai", "rule"] = "ai"
+    quick_fix: str = ""
+    edits: List[FixEdit] = Field(default_factory=list)
 
 class LintReport(BaseModel):
     findings: List[LintFinding] = Field(description="All findings from the lint operation")
     summary: str = Field(description="One-line summary of findings count by severity")
 
-class LintFixPlan(BaseModel):
-    pages: List[WikiPage] = Field(description="Pages to create or update to resolve the selected findings")
-    skipped: List[str] = Field(description="Descriptions of findings that could not be actioned")
-    summary: str = Field(description="One-line summary, e.g. 'Fixed 3 findings: updated 2 pages, created 1 stub'")
+class _AiLintReport(BaseModel):
+    """The AI review's output schema (no app-only fields)."""
+    findings: List[LintFindingBase] = Field(description="All findings from the lint operation")
+    summary: str = Field(description="One-line summary of findings count by severity")
+
+class LintEditPlan(BaseModel):
+    edits: List[FixEdit] = Field(description="Small edits that resolve the selected findings")
+    skipped: List[str] = Field(description="Findings that could not be fixed from the wiki, each with the reason")
+    summary: str = Field(description="One-line summary, e.g. '4 edits for 3 findings'")
+
+class EditPreview(BaseModel):
+    edit: FixEdit
+    ok: bool
+    error: str = ""
+    diff: List[str] = Field(default_factory=list)
+
+class FixPlan(BaseModel):
+    """Proposed edits with their previews; nothing has been written yet."""
+    previews: List[EditPreview]
+    skipped: List[str]
+    summary: str
 
 class FixReport(BaseModel):
     files_changed: List[str] = Field(description="Relative paths of wiki pages that were created or modified")
     skipped: List[str] = Field(description="Descriptions of findings that could not be actioned")
     summary: str = Field(description="One-line summary of what was changed")
     snapshot_id: str = Field(description="ID of the pre-fix snapshot created before any edits")
+    applied: List[int] = Field(default_factory=list, description="Indexes of the edits that were applied")
 
 class Snapshot(BaseModel):
     id: str = Field(description="Timestamp-based ID, e.g. '20260420-143201'")
@@ -155,24 +195,30 @@ For each finding also set:
 
 Return at most 30 findings total, prioritising errors first, then warnings, then suggestions."""
 
-FIX_HUMAN_TEMPLATE = """You are applying selected lint fixes to the Farago Projects wiki.
+FIX_EDITS_TEMPLATE = """You are fixing selected lint findings in the Farago Projects wiki by proposing small edits.
+Code applies each edit exactly, and a person approves every one first.
 
-All current wiki pages:
+{context_note}
 {wiki_content}
 
-Selected findings to fix (each entry shows: index. [CONFIDENCE] description (page: path) / Fix: fix_description):
+Selected findings (each entry: number. [CONFIDENCE] description (page: path) / Fix: fix_description):
 {findings_text}
 
-Instructions:
-1. For each finding, produce the full updated or new page content that resolves the issue.
-2. Use existing wiki context to produce accurate, realistic content.
-3. For 'full' confidence findings: fully resolve the issue.
-4. For 'stub' confidence findings: create a well-structured page with clearly marked placeholder sections (e.g. "<!-- TODO: add content -->").
-5. For 'needs_source' findings: skip them and add a brief explanation to the skipped list.
-6. Always use [[subdir/page-name]] wikilink syntax for cross-references.
-7. Use action='create' for new pages, action='update' for modified existing pages.
-8. Only include pages that genuinely need to change — do not regenerate unchanged pages.
-9. Write a one-line summary (e.g. "Fixed 3 findings: updated 2 pages, created 1 stub")."""
+Edit operations (fill only the fields each one uses):
+- set_field: set one frontmatter field (field, value). For a list field, value is a JSON list.
+- replace_text: replace an exact snippet (old -> new). Copy `old` character for character from the page, and make it just long enough to appear once on that page: a line or a sentence, never a whole section.
+- retarget_link: point every link to `target` on `page` at `new_target` instead.
+- remove_link: turn every link to `target` on `page` into plain text.
+- create_page: a new page (content = the whole page, with frontmatter shaped like the section's other pages). Only for 'stub' findings that need a page; mark gaps with <!-- TODO: ... -->.
+
+Rules:
+1. Change as little as possible. Never rewrite a page to fix one line.
+2. Use only facts already in the wiki. Do not invent names, dates, roles or links.
+3. Links are [[folder/page-name]] and must point at a page that exists, or one you create here.
+4. Skip 'needs_source' findings, and anything you can't fix from what is here; put each in skipped with the reason.
+5. Never record anyone under 18, a child model, or their chaperone.
+6. Set `finding` to the number of the finding an edit fixes, and `reason` to one short sentence.
+7. summary: one line, e.g. "4 edits for 3 findings; 1 skipped"."""
 
 
 # Every [[wikilink]] form: [[x]], [[x.md]], [[x#Heading]], [[x|Alias]], [[x#H|Alias]].
@@ -937,14 +983,14 @@ class WikiManager:
         self._append_to_log("query", f"Answered: {user_query}")
         return answer
 
-    async def _run_lint_llm(self, wiki_content: str) -> LintReport:
+    async def _run_lint_llm(self, wiki_content: str) -> "_AiLintReport":
         """Run the LLM lint call. Extracted for testability."""
         prompt = ChatPromptTemplate.from_messages([
             SystemMessagePromptTemplate.from_template("{system_prompt}"),
             HumanMessagePromptTemplate.from_template(LINT_HUMAN_TEMPLATE),
         ])
         llm = self._init_llm("lint")
-        chain = prompt | llm.with_structured_output(LintReport)
+        chain = prompt | llm.with_structured_output(_AiLintReport)
         return await chain.ainvoke({
             "system_prompt": self.system_prompt,
             "wiki_content": wiki_content,
@@ -991,7 +1037,8 @@ class WikiManager:
             self._append_to_log("lint", summary)
             return LintReport(findings=rule_findings, summary=summary)
         report = await self._run_lint_llm(wiki_content)
-        ai_findings = [f.model_copy(update={"check": "ai", "source": "ai"}) for f in report.findings]
+        ai_findings = [LintFinding(**{**f.model_dump(include=set(LintFindingBase.model_fields)),
+                                      "check": "ai", "source": "ai"}) for f in report.findings]
         if rule_findings:
             report = LintReport(findings=rule_findings + ai_findings,
                                 summary=f"{len(rule_findings)} rule finding(s); {report.summary}")
@@ -1104,68 +1151,163 @@ class WikiManager:
         if os.path.exists(meta_path):
             os.remove(meta_path)
 
-    async def _run_fix_llm(self, findings: List[LintFinding], wiki_content: str) -> LintFixPlan:
+    # ---- Fixes as small edits (roadmap 12 part 2) -----------------------------------------
+
+    def _edit_target(self, page: str, creating: bool) -> str:
+        """Validated page ref ('section/name.md') for an edit, or raise EditError."""
+        page = str(page or "").strip().lstrip("/").replace("\\", "/")
+        if page and not page.endswith(".md"):
+            page += ".md"
+        name = page.rsplit("/", 1)[-1]
+        if (not page or ".." in page.split("/") or "\x00" in page or name.startswith((".", "_"))
+                or page in ("index.md", "log.md") or page.startswith("_meta/")
+                or not _within(self.wiki_dir, os.path.join(self.wiki_dir, page))):
+            raise fix_edits.EditError(f"'{page}' is not a page path.")
+        if creating:
+            if not re.fullmatch(r"[A-Za-z0-9][\w-]*/[A-Za-z0-9][\w.-]*\.md", page):
+                raise fix_edits.EditError(f"'{page}' must be section/page-name.md.")
+            if not os.path.isdir(os.path.join(self.wiki_dir, page.split("/", 1)[0])):
+                raise fix_edits.EditError(f"There is no '{page.split('/', 1)[0]}' section.")
+        return page
+
+    def _run_edits(self, edits: List[FixEdit]) -> tuple[list[EditPreview], dict[str, tuple[str | None, str]]]:
+        """Apply edits in memory, in order (later edits to a page see the earlier ones).
+        Returns a preview per edit and {page: (original text or None, final text)}."""
+        pages: dict[str, tuple[str | None, str | None]] = {}
+        previews = []
+        for edit in edits:
+            try:
+                page = self._edit_target(edit.page, edit.op == "create_page")
+                if page not in pages:
+                    full = os.path.join(self.wiki_dir, page.replace("/", os.sep))
+                    original = None
+                    if os.path.isfile(full):
+                        with open(full, encoding="utf-8") as f:
+                            original = f.read()
+                    pages[page] = (original, original)
+                original, current = pages[page]
+                if edit.op == "retarget_link":
+                    dest = self._edit_target(fix_edits.link_ref(edit.new_target), False)
+                    if not (os.path.isfile(os.path.join(self.wiki_dir, dest.replace("/", os.sep)))
+                            or (pages.get(dest) or (None, None))[1] is not None):
+                        raise fix_edits.EditError(f"The new link target {dest.removesuffix('.md')} doesn't exist.")
+                after = fix_edits.apply(current, edit.model_dump(), self._display_name)
+                pages[page] = (original, after)
+                previews.append(EditPreview(edit=edit.model_copy(update={"page": page}), ok=True,
+                                            diff=fix_edits.diff(current, after)))
+            except fix_edits.EditError as e:
+                previews.append(EditPreview(edit=edit, ok=False, error=str(e)))
+        changed = {p: (o, a) for p, (o, a) in pages.items() if a is not None and a != o}
+        return previews, changed
+
+    def preview_edits(self, edits: List[FixEdit]) -> List[EditPreview]:
+        """What each edit would change. Read-only."""
+        return self._run_edits(edits)[0]
+
+    async def apply_edits(self, edits: List[FixEdit], label: str = "lint fix") -> FixReport:
+        """Snapshot, then apply the edits that still apply. An edit that no longer applies
+        (the page changed since the preview) is skipped with the reason; the rest go ahead."""
+        previews, _ = self._run_edits(edits)
+        if not any(p.ok for p in previews):
+            return FixReport(files_changed=[], snapshot_id="", applied=[],
+                             skipped=[f"{p.edit.page}: {p.error}" for p in previews],
+                             summary="Nothing changed: none of the edits apply.")
+        snapshot = self.create_snapshot(label=f"before {label} {datetime.datetime.now():%Y-%m-%d %H:%M}")
+        async with self._write_lock:
+            # Re-run under the lock so nothing written since the preview is overwritten.
+            previews, changed = self._run_edits(edits)
+            created = {p for p, (o, _a) in changed.items() if o is None}
+            for page, (_o, after) in changed.items():
+                full = os.path.join(self.wiki_dir, page.replace("/", os.sep))
+                tmp = full + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(after)
+                os.replace(tmp, full)
+            applied = [i for i, p in enumerate(previews) if p.ok]
+            skipped = [f"{p.edit.page}: {p.error}" for p in previews if not p.ok]
+            def n(k, word):
+                return f"{k} {word}{'' if k == 1 else 's'}"
+            summary = (f"Applied {n(len(applied), 'edit')} to {n(len(changed), 'page')}"
+                       + (f"; {len(skipped)} skipped" if skipped else "") + ".")
+            if changed:
+                if created:
+                    self.update_index()
+                self._append_to_log("lint-fix", f"{summary} Pages: {', '.join(sorted(changed))}")
+                self._mark_pages_unread(sorted(changed), created=created)
+        if changed:
+            self._rebuild_search_index()
+        return FixReport(files_changed=sorted(changed), skipped=skipped, summary=summary,
+                         snapshot_id=snapshot.id, applied=applied)
+
+    def _fix_context(self, findings: List[LintFinding]) -> tuple[str, str]:
+        """Pages the fixer reads. The whole wiki when it fits in one request; otherwise the
+        pages the findings name, plus the list of every page so links can be checked."""
+        paths = self.list_pages()
+        texts = {}
+        total = 0
+        for rel in paths:
+            full = os.path.join(self.wiki_dir, rel.replace("/", os.sep))
+            if os.path.exists(full):
+                with open(full, encoding="utf-8") as f:
+                    texts[rel] = f.read()
+                total += len(texts[rel])
+        if total // 4 <= LINT_MAX_TOKENS:
+            return ("All current wiki pages:",
+                    "".join(f"\n=== {p} ===\n{t}\n" for p, t in texts.items()))
+        named: list[str] = []
+        for f in findings:
+            refs = [f.page] + [m.group(1) for m in WIKILINK_RE.finditer(f"{f.description} {f.fix_description}")]
+            refs += re.findall(r"\b[\w-]+/[\w.-]+\.md\b", f"{f.description} {f.fix_description}")
+            for r in refs:
+                r = _link_target(r) + ".md"
+                if r in texts and r not in named:
+                    named.append(r)
+        budget = LINT_MAX_TOKENS * 4 - sum(len(p) + 1 for p in paths)
+        body = ""
+        for p in named:
+            chunk = f"\n=== {p} ===\n{texts[p]}\n"
+            if len(body) + len(chunk) > budget:
+                break
+            body += chunk
+        listing = "\n".join(p.removesuffix(".md") for p in paths)
+        return ("The pages these findings concern (the wiki is too large to send whole), then the "
+                "path of every page in the wiki:",
+                f"{body}\n=== Every page ===\n{listing}\n")
+
+    async def _run_fix_llm(self, findings: List[LintFinding], context_note: str, wiki_content: str) -> LintEditPlan:
         findings_text = "\n".join([
             f"{i+1}. [{f.fix_confidence.upper()}] {f.description} (page: {f.page})\n   Fix: {f.fix_description}"
             for i, f in enumerate(findings)
         ])
         prompt = ChatPromptTemplate.from_messages([
             SystemMessagePromptTemplate.from_template("{system_prompt}"),
-            HumanMessagePromptTemplate.from_template(FIX_HUMAN_TEMPLATE),
+            HumanMessagePromptTemplate.from_template(FIX_EDITS_TEMPLATE),
         ])
         llm = self._init_llm("lint")
-        chain = prompt | llm.with_structured_output(LintFixPlan)
+        chain = prompt | llm.with_structured_output(LintEditPlan)
         return await chain.ainvoke({
             "system_prompt": self.system_prompt,
+            "context_note": context_note,
             "wiki_content": wiki_content,
             "findings_text": findings_text,
         })
 
-    async def fix_lint_findings(self, findings: List[LintFinding]) -> FixReport:
-        # Data-rule findings are fixed by hand (re-import, merge, archive); an LLM rewrite of
-        # a junk page or a shifted row would only hide the upstream problem.
+    async def plan_lint_fixes(self, findings: List[LintFinding]) -> FixPlan:
+        """Ask the AI for small edits that fix the AI findings, and preview them. Writes
+        nothing: the person picks which edits to apply (apply_edits)."""
+        # Rule findings are fixed by hand or by their own quick fix, never by the AI: an
+        # AI rewrite of a junk page or a shifted row would only hide the upstream problem.
         def manual(f):
             return f.source == "rule" or f.description.startswith(data_lint.PREFIX)
-        by_hand = [f for f in findings if manual(f)]
+        by_hand = [f"{f.description} — {f.fix_description}" for f in findings if manual(f)]
         findings = [f for f in findings if not manual(f)]
-        by_hand_notes = [f"{f.description} — {f.fix_description}" for f in by_hand]
         if not findings:
-            return FixReport(files_changed=[], skipped=by_hand_notes, snapshot_id="",
-                             summary=f"Nothing auto-fixed: {len(by_hand)} data-rule finding(s) need a manual fix.")
-        wiki_content = ""
-        for rel_path in self.list_pages():
-            full_path = os.path.join(self.wiki_dir, rel_path.replace("/", os.sep))
-            if os.path.exists(full_path):
-                with open(full_path, "r", encoding="utf-8") as f:
-                    wiki_content += f"\n=== {rel_path} ===\n{f.read()}\n"
-
-        snapshot = self.create_snapshot()
-        fix_plan = await self._run_fix_llm(findings, wiki_content)
-
-        async with self._write_lock:
-            files_changed = []
-            created_paths = set()
-            for page in fix_plan.pages:
-                page_full_path = os.path.join(self.wiki_dir, page.path.replace("/", os.sep))
-                if not os.path.exists(page_full_path):
-                    created_paths.add(page.path)
-                os.makedirs(os.path.dirname(page_full_path), exist_ok=True)
-                with open(page_full_path, "w", encoding="utf-8") as f:
-                    f.write(page.content)
-                files_changed.append(page.path)
-
-            self.update_index()
-            self._append_to_log("lint-fix", fix_plan.summary)
-            self._mark_pages_unread(files_changed, created=created_paths)
-
-        self._rebuild_search_index()
-
-        return FixReport(
-            files_changed=files_changed,
-            skipped=fix_plan.skipped + by_hand_notes,
-            summary=fix_plan.summary,
-            snapshot_id=snapshot.id,
-        )
+            return FixPlan(previews=[], skipped=by_hand,
+                           summary=f"Nothing for the AI to fix: {len(by_hand)} check finding(s) need a manual fix.")
+        note, content = await asyncio.to_thread(self._fix_context, findings)
+        plan = await self._run_fix_llm(findings, note, content)
+        previews = await asyncio.to_thread(self.preview_edits, plan.edits)
+        return FixPlan(previews=previews, skipped=plan.skipped + by_hand, summary=plan.summary)
 
     async def create_new_page(self, entity_type: str = "clients") -> str:
         """Create a new Untitled page in the given entity subdirectory.

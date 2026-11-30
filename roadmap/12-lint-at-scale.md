@@ -7,7 +7,7 @@
 | Dependencies | None. Part 3 reuses the page metadata from roadmap 11 part A (`changed_at`) and the operation toasts |
 | Repo | `Faragopedia-Sales` |
 | Branches touched | `feature/lint-code-checks` (part 1), then one branch per part |
-| Review status | **IN PROGRESS.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1 shipped 2026-11-30 (PR #71). Part 1b: `feature/archive-unlink`. Code anchors checked against `main` at `fbe0e0e`. |
+| Review status | **IN PROGRESS.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1 shipped 2026-11-30 (PR #71). Part 1b shipped 2026-12-01 (PR #72). Part 2: `feature/lint-small-edits`. Code anchors checked against `main` at `fbe0e0e`. |
 
 ## Goal
 
@@ -58,7 +58,20 @@ First run on the live wiki (read-only, 2026-11-30): 39 findings in ~4 s. 5 calls
 
 ### Part 2. Fixes as small edits
 
-The fixer returns edit operations (`set_field`, `replace_line`, `remove_link`, `create_page`), not whole pages. Code applies them after a snapshot, and each one is shown before it's approved. Some code findings get one-click fixes (point a folder-less link at its page, set `last_job_date`).
+The fixer returns edit operations, not whole pages (`agent/fix_edits.py`):
+
+| Op | Does | Refused when |
+|---|---|---|
+| `set_field` | sets one frontmatter field; only that field's lines change | the fields don't parse, or the result wouldn't |
+| `replace_text` | replaces an exact snippet | the snippet isn't there, or appears more than once |
+| `retarget_link` | points every link to one page at another, heading and alias kept | no such link, or the new target doesn't exist |
+| `remove_link` | turns every link to one page into plain text (alias, else the page name) | no such link |
+| `create_page` | writes a new page | the page exists, or the section doesn't |
+
+- **Plan, review, apply.** `POST /lint/fix/plan` (AI findings) or `/lint/fix/preview` (a check's quick fix) returns each edit with a diff and writes nothing. The Lint view shows them in a review dialog; you untick any you don't want. `POST /lint/fix/apply` takes a snapshot, then re-runs the edits under the write lock: one whose text changed since the preview is skipped with the reason, never forced.
+- **The AI fixer reads only what it needs.** The whole wiki when it fits `LINT_MAX_TOKENS`, otherwise the pages the findings name plus the list of page paths (so links can be checked).
+- **Quick fixes from the checks** (no AI): a folder-less link → `retarget_link`; links to missing pages → `remove_link` ("Make plain text"); `last_job_date` behind → `set_field`. One button per finding, and "Review all N fixes" per group.
+- Rule findings still never go to the AI fixer.
 
 ### Part 3. Batched, incremental AI review
 
@@ -75,9 +88,9 @@ The fixer returns edit operations (`set_field`, `replace_line`, `remove_link`, `
 
 ## Implementation plan
 
-1. **Part 1** (this branch): `wiki_checks.py` + tests; `run_checks()`, `/lint/checks`, the `LINT_MAX_TOKENS` guard; `check`/`source` on `LintFinding`; the link rule moves out of `data_lint`; Lint view grouped by check. (*S*)
-2. **Part 1b:** backlinks in the archive dialog, Unlink/Archive only, restore offers to relink. (*S*)
-3. **Part 2:** edit-operation fixer and one-click fixes. (*M*)
+1. **Part 1** (done, PR #71): `wiki_checks.py` + tests; `run_checks()`, `/lint/checks`, the `LINT_MAX_TOKENS` guard; `check`/`source` on `LintFinding`; the link rule moves out of `data_lint`; Lint view grouped by check. (*S*)
+2. **Part 1b** (done, PR #72): backlinks in the archive dialog, Unlink/Archive only, restore offers to relink. (*S*)
+3. **Part 2** (this branch): edit-operation fixer and one-click fixes. (*M*)
 4. **Part 3:** batching, incremental queue, background job, report file. Write an ADR for batch shape and cost limits. (*M*)
 
 Fix the callsheet-render quoting bug (part 1's frontmatter findings) in the migration repo when the next backfill batch runs.

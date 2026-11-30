@@ -108,10 +108,10 @@ async def test_data_rule_findings_never_reach_the_llm_fixer(tmp_path, wiki):
     rule = LintFinding(severity="error", page="contacts/sales.md", description=f"{data_lint.PREFIX} junk",
                        fix_confidence="needs_source", fix_description="By hand: archive it")
     with patch.object(m, "_run_fix_llm", new_callable=AsyncMock) as fixer:
-        report = await m.fix_lint_findings([rule])
+        plan = await m.plan_lint_fixes([rule])
     fixer.assert_not_called()
-    assert report.files_changed == [] and "manual fix" in report.summary
-    assert report.skipped == [f"{data_lint.PREFIX} junk — By hand: archive it"]
+    assert plan.previews == [] and "manual fix" in plan.summary
+    assert plan.skipped == [f"{data_lint.PREFIX} junk — By hand: archive it"]
 
 
 def test_care_of_company_and_child_model_contact_are_flagged(tmp_path):

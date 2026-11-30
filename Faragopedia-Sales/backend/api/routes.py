@@ -10,7 +10,7 @@ import zipfile
 import io
 import asyncio
 from typing import Annotated, Dict, List
-from agent.wiki_manager import WikiManager, LintFinding, FixReport, Snapshot
+from agent.wiki_manager import WikiManager, LintFinding, FixEdit, FixReport, Snapshot
 from agent.workspace_manager import (
     get_wiki_dir, get_sources_dir, get_archive_dir, get_snapshots_dir
 )
@@ -37,6 +37,17 @@ class BulkMove(BaseModel):
 class BulkArchiveItems(BaseModel):
     pages: List[str] = []
     sources: List[str] = []
+
+class EditsRequest(BaseModel):
+    edits: List[FixEdit]
+
+    @validator('edits')
+    def edits_not_empty(cls, v):
+        if not v:
+            raise ValueError('edits must not be empty')
+        if len(v) > 500:
+            raise ValueError('at most 500 edits at a time')
+        return v
 
 class LintFixRequest(BaseModel):
     findings: List[LintFinding]
@@ -578,13 +589,34 @@ async def run_lint_checks(wm: WM):
         raise HTTPException(status_code=500, detail=f"Error running checks: {str(e)}")
 
 
-@router.post("/lint/fix")
-async def fix_lint_findings(wm: WM, request: LintFixRequest):
+@router.post("/lint/fix/plan")
+async def plan_lint_fixes(wm: WM, request: LintFixRequest):
+    """AI proposes small edits for the selected AI findings, previewed. Writes nothing."""
     try:
-        report = await wm.fix_lint_findings(request.findings)
+        plan = await wm.plan_lint_fixes(request.findings)
+        return plan.model_dump()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error planning lint fixes: {str(e)}")
+
+
+@router.post("/lint/fix/preview")
+async def preview_lint_edits(wm: WM, request: EditsRequest):
+    """What each edit would change (e.g. a check's quick fix). Writes nothing."""
+    try:
+        previews = await asyncio.to_thread(wm.preview_edits, request.edits)
+        return [p.model_dump() for p in previews]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error previewing edits: {str(e)}")
+
+
+@router.post("/lint/fix/apply")
+async def apply_lint_edits(wm: WM, request: EditsRequest):
+    """Snapshot, then apply the approved edits."""
+    try:
+        report = await wm.apply_edits(request.edits)
         return report.model_dump()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error applying lint fixes: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error applying edits: {str(e)}")
 
 
 @router.get("/snapshots")
