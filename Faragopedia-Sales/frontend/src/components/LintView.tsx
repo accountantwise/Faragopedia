@@ -176,7 +176,7 @@ const LintView: React.FC = () => {
               Snapshot saved ·{' '}
               <button
                 onClick={() => snapshotsPanelRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                className="text-blue-600 dark:text-blue-400 hover:underline"
+                className="focus-ring rounded-sm text-blue-600 dark:text-blue-400 hover:underline"
               >
                 restore if needed
               </button>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2, CheckCircle2, XCircle, X } from 'lucide-react';
+import { IconButton } from './ui';
 import { useOperationToasts, IngestOperation, CrawlOperation } from '../OperationToastContext';
 
 const BASE =
@@ -45,9 +46,7 @@ const IngestToast: React.FC<{ op: IngestOperation; onDismiss: () => void }> = ({
             <div className="text-xs text-gray-400 truncate">{filenames[0]}</div>
           </div>
           {status !== 'running' && (
-            <button onClick={onDismiss} className="text-gray-500 hover:text-gray-300 ml-1">
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <IconButton label="Dismiss" size="sm" variant="onDark" tooltip={false} className="ml-1" onClick={onDismiss} icon={<X className="w-3.5 h-3.5" />} />
           )}
         </div>
       </div>
@@ -61,9 +60,7 @@ const IngestToast: React.FC<{ op: IngestOperation; onDismiss: () => void }> = ({
         {StatusIcon}
         <span className={`font-semibold text-sm flex-1 ${headerColor}`}>{headerText}</span>
         {status !== 'running' && (
-          <button onClick={onDismiss} className="text-gray-500 hover:text-gray-300">
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <IconButton label="Dismiss" size="sm" variant="onDark" tooltip={false} onClick={onDismiss} icon={<X className="w-3.5 h-3.5" />} />
         )}
       </div>
       <div className="space-y-1 mb-2">
@@ -94,7 +91,7 @@ const IngestToast: React.FC<{ op: IngestOperation; onDismiss: () => void }> = ({
       {status === 'error' && (
         <button
           onClick={onDismiss}
-          className="mt-2 text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded text-gray-300 transition-colors"
+          className="focus-ring focus-visible:ring-offset-gray-900 mt-2 text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded text-gray-300 transition-colors"
         >
           Dismiss
         </button>
@@ -129,9 +126,7 @@ const CrawlToast: React.FC<{ op: CrawlOperation; onDismiss: () => void }> = ({ o
         {StatusIcon}
         <span className={`font-semibold text-sm flex-1 ${headerColor}`}>{headerText}</span>
         {status !== 'running' && (
-          <button onClick={onDismiss} className="text-gray-500 hover:text-gray-300">
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <IconButton label="Dismiss" size="sm" variant="onDark" tooltip={false} onClick={onDismiss} icon={<X className="w-3.5 h-3.5" />} />
         )}
       </div>
       {status === 'running' && (
@@ -162,7 +157,7 @@ const CrawlToast: React.FC<{ op: CrawlOperation; onDismiss: () => void }> = ({ o
           </div>
           <button
             onClick={onDismiss}
-            className="mt-2 text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded text-gray-300 transition-colors"
+            className="focus-ring focus-visible:ring-offset-gray-900 mt-2 text-xs bg-gray-700 hover:bg-gray-600 px-2 py-1 rounded text-gray-300 transition-colors"
           >
             Dismiss
           </button>

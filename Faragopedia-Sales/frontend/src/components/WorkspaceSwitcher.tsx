@@ -119,7 +119,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                         setContextMenuId(null);
                         setOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
+                      className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                     >
                       <Pencil className="w-4 h-4" />
                       Rename
@@ -131,7 +131,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                         setContextMenuId(null);
                         setOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
+                      className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                     >
                       <Copy className="w-4 h-4" />
                       Duplicate
@@ -140,7 +140,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                       <button
                         disabled
                         title="Switch to another workspace first"
-                        className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-gray-500 cursor-not-allowed"
+                        className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-gray-500 cursor-not-allowed"
                       >
                         <Archive className="w-4 h-4" />
                         Archive
@@ -152,7 +152,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                           onArchive(ws.id);
                           setContextMenuId(null);
                         }}
-                        className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
+                        className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                       >
                         <Archive className="w-4 h-4" />
                         Archive
@@ -193,7 +193,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                             onUnarchive(ws.id);
                             setContextMenuId(null);
                           }}
-                          className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
+                          className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm hover:bg-gray-700 transition-colors"
                         >
                           <RotateCcw className="w-4 h-4" />
                           Restore
@@ -206,7 +206,7 @@ const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = ({
                             setContextMenuId(null);
                             setOpen(false);
                           }}
-                          className="w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-red-400 hover:bg-gray-700 hover:text-red-300 transition-colors"
+                          className="focus-ring focus-visible:ring-offset-gray-800 w-full flex items-center gap-2 px-2 h-8 rounded-control text-sm text-red-400 hover:bg-gray-700 hover:text-red-300 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                           Delete permanently

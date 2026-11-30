@@ -196,9 +196,9 @@ export default function ImportWikiModal({ folder, onClose, onImported }: Props) 
                       {q.status === 'conflict' && !q.resolution && (
                         <div className="flex items-center gap-1">
                           <AlertTriangle className="w-3.5 h-3.5 text-yellow-500" />
-                          <button onClick={() => setResolution(q.file.name, 'overwrite')} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Overwrite</button>
-                          <button onClick={() => setResolution(q.file.name, 'skip')} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Skip</button>
-                          <button onClick={() => setResolution(q.file.name, { rename: '' })} className="text-xs px-1.5 py-0.5 border border-line rounded hover:bg-surface-muted">Rename…</button>
+                          <Button size="xs" onClick={() => setResolution(q.file.name, 'overwrite')}>Overwrite</Button>
+                          <Button size="xs" onClick={() => setResolution(q.file.name, 'skip')}>Skip</Button>
+                          <Button size="xs" onClick={() => setResolution(q.file.name, { rename: '' })}>Rename…</Button>
                         </div>
                       )}
                       {q.status === 'conflict' && q.resolution === 'overwrite' && <span className="text-xs text-accent-fg dark:text-blue-400">Overwrite</span>}

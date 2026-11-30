@@ -278,7 +278,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handleFilesSubmit}
                 disabled={selectedFiles.length === 0 || uploading}
-                className="mt-4 shrink-0 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 shrink-0 w-full h-9 focus-ring bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {uploading
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Uploading…</>
@@ -303,7 +303,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handleUrlSubmit}
                 disabled={!urlText.trim() || crawling}
-                className="w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="w-full h-9 focus-ring bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {crawling
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Crawl started — closing</>
@@ -335,7 +335,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handlePasteSubmit}
                 disabled={!pasteContent.trim() || saving}
-                className="mt-4 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 w-full h-9 focus-ring bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</> : 'Save as source'}
               </button>
@@ -358,7 +358,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
                 <button
                   onClick={handleSearchSubmit}
                   disabled={!searchQuery.trim() || searching}
-                  className="px-4 h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                  className="px-4 h-9 focus-ring bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
                 >
                   {searching
                     ? <Loader2 className="w-4 h-4 animate-spin" />
@@ -417,7 +417,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
               <button
                 onClick={handleIngestSelected}
                 disabled={selectedUrls.size === 0 || ingesting}
-                className="mt-4 shrink-0 w-full h-9 bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
+                className="mt-4 shrink-0 w-full h-9 focus-ring bg-accent text-white rounded-control text-sm font-medium hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-colors"
               >
                 {ingesting
                   ? <><Loader2 className="w-4 h-4 animate-spin" /> Crawl started — closing</>
