@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { FileText, ChevronRight, Loader2, FileCheck, Trash2, Download, ArrowLeft, ArrowRight, Plus, Database, MoreVertical, X, Search, ListChecks } from 'lucide-react';
 
 import { API_BASE } from '../config';
-import { Fab } from './ui';
+import { Fab, Button, IconButton, Badge, ActionMenu, ActionMenuItem } from './ui';
 import { useOperationToasts } from '../OperationToastContext';
 import ErrorToast from './ErrorToast';
 import AddSourcesModal from './AddSourcesModal';
@@ -412,10 +412,12 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
     } catch { setSourceTags(sourceTags); }
   };
 
+  const bulkIcons = !isDesktop || sidebarWidth >= 340;
+
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="animate-spin mr-2" /> Loading Sources...
+      <div className="flex items-center justify-center h-full text-sm text-fg-muted" role="status">
+        <Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading sources…
       </div>
     );
   }
@@ -423,25 +425,23 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
   return (
     <div className="flex flex-col h-full relative">
       {/* Search bar */}
-      <div className="border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 py-2 flex items-center gap-3">
-        <Search className="w-4 h-4 text-gray-400 shrink-0" />
+      <div className="border-b border-line bg-surface px-4 h-11 flex items-center gap-3">
+        <Search className="w-4 h-4 text-fg-subtle shrink-0" aria-hidden="true" />
         <input
-          type="text"
+          type="search"
           value={searchQuery}
           onChange={e => { setSearchQuery(e.target.value); setTagFilter([]); }}
           placeholder="Search sources…"
-          className="flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none"
+          aria-label="Search sources"
+          className="flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle outline-none [&::-webkit-search-cancel-button]:hidden"
         />
-        {searchQuery && (
-          <button onClick={() => { setSearchQuery(''); setTagFilter([]); }}
-                  className="text-gray-500 hover:text-gray-300">
-            <X className="w-4 h-4" />
-          </button>
-        )}
         {searchResults && (
-          <span className="text-xs text-gray-500 shrink-0">
+          <span className="text-xs text-fg-muted shrink-0 tabular-nums" aria-live="polite">
             {searchResults.length} result{searchResults.length !== 1 ? 's' : ''}
           </span>
+        )}
+        {searchQuery && (
+          <IconButton label="Clear search" size="sm" tooltip={false} onClick={() => { setSearchQuery(''); setTagFilter([]); }} icon={<X className="w-4 h-4" />} />
         )}
       </div>
 
@@ -451,62 +451,32 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
         className={`border-r dark:border-gray-800 bg-white dark:bg-gray-900 flex flex-col flex-shrink-0 ${!isDesktop && !showMobileList ? 'hidden' : 'flex'} ${!isDesktop ? 'w-full' : ''}`}
         style={isDesktop ? { width: sidebarWidth } : undefined}
       >
-        <div className="p-4 border-b border-gray-50 dark:border-gray-800 flex-shrink-0">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Sources</h2>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="p-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-              title="Add Source"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="px-4 h-14 border-b border-line flex-shrink-0 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-fg">
+            Sources
+            {sources.length > 0 && <span className="ml-2 text-xs font-normal text-fg-subtle tabular-nums">{sources.length}</span>}
+          </h2>
+          <IconButton label="Add sources" variant="accent" onClick={() => setShowAddModal(true)} icon={<Plus className="w-4 h-4" />} />
         </div>
         
         {/* Bulk Action Toolbar - Now Sticky at Top */}
         {(selectedItems.size > 0 || isBulkMode) && (
-          <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 rounded-xl p-3 mb-2 shadow-sm animate-in slide-in-from-top-2 duration-300 mx-4">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{selectedItems.size} Selected</span>
-              <button 
-                onClick={clearSelection} 
-                className="text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full"
-                title="Clear selection"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={selectAll}
-                className="w-full text-[10px] py-1 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded hover:bg-gray-100 dark:hover:bg-gray-600 transition-all font-medium uppercase tracking-tight"
-              >
-                Select {searchResults ? 'matching' : 'all'}
-              </button>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={handleBulkIngest}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-500 shadow-sm transition-all font-bold"
-                >
-                  <Database className="w-3.5 h-3.5" />
-                  Ingest
-                </button>
-                <button
-                  onClick={handleBulkDownloadSources}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-500 shadow-sm transition-all font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download
-                </button>
-                <button
-                  onClick={() => setShowConfirm(true)}
-                  className="flex items-center justify-center gap-2 text-xs py-2 bg-red-600 text-white rounded-lg hover:bg-red-500 shadow-sm transition-all font-bold"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Archive
-                </button>
+          <div className="bg-surface-raised border border-line rounded-surface p-2 mt-2 mx-3 shadow-sm">
+            <div className="flex items-center justify-between mb-2 pl-1">
+              <span className="text-ui font-medium text-fg tabular-nums" aria-live="polite">{selectedItems.size} selected</span>
+              <div className="flex items-center gap-1">
+                <Button size="sm" variant="ghost" onClick={selectAll}>Select {searchResults ? 'matching' : 'all'}</Button>
+                <IconButton label="Clear selection" size="sm" tooltip={false} onClick={clearSelection} icon={<X className="w-4 h-4" />} />
               </div>
+            </div>
+            {/* Icons only when there's room (same rule as the wiki page list). */}
+            <div className={`grid gap-1 ${bulkIcons ? 'grid-cols-3' : 'grid-cols-[1fr_1.3fr_1fr]'}`}>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="primary" onClick={handleBulkIngest}
+                icon={bulkIcons ? <Database className="w-3.5 h-3.5" /> : undefined}>Ingest</Button>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="secondary" onClick={handleBulkDownloadSources}
+                icon={bulkIcons ? <Download className="w-3.5 h-3.5" /> : undefined}>Download</Button>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="danger" onClick={() => setShowConfirm(true)}
+                icon={bulkIcons ? <Trash2 className="w-3.5 h-3.5" /> : undefined}>Archive</Button>
             </div>
           </div>
         )}
@@ -515,17 +485,18 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
         {searchResults !== null ? (
           <div className="flex flex-col">
             {resultTags.length > 0 && (
-              <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
-                <span className="text-xs text-gray-500 dark:text-gray-400 self-center mr-1">Filter:</span>
+              <div className="flex flex-wrap gap-1 px-3 py-2 border-b border-line bg-surface-muted/50">
+                <span className="text-xs text-fg-muted self-center mr-1">Filter by tag</span>
                 {resultTags.map(tag => (
                   <button key={tag}
                           onClick={() => setTagFilter(prev =>
                             prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
                           )}
-                          className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+                          aria-pressed={tagFilter.includes(tag)}
+                          className={`focus-ring text-xs font-medium h-6 px-2 rounded-control border transition-colors ${
                             tagFilter.includes(tag)
-                              ? 'bg-blue-600 border-blue-500 text-white'
-                              : 'bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-500'
+                              ? 'bg-accent border-accent text-white'
+                              : 'bg-surface border-line text-fg-muted hover:text-fg hover:border-fg-subtle'
                           }`}>
                     {tagFilter.includes(tag) ? `${tag} ×` : tag}
                   </button>
@@ -534,12 +505,12 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
             )}
             <div className="divide-y divide-gray-50/50 dark:divide-gray-800/50">
               {searchResults.length === 0 ? (
-                <p className="text-sm text-gray-500 dark:text-gray-400 p-4">No sources match.</p>
+                <p className="text-sm text-fg-muted px-4 py-6">No sources match.</p>
               ) : (
                 searchResults.map(entry => (
                   <div 
                     key={entry.filename}
-                    className="group flex items-center px-4 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors border-b border-gray-50 dark:border-gray-800"
+                    className="group flex items-start px-3 hover:bg-surface-muted transition-colors"
                     onMouseEnter={() => setHoveredItem(entry.filename)}
                     onMouseLeave={() => setHoveredItem(null)}
                   >
@@ -550,20 +521,19 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                           checked={selectedItems.has(entry.filename)}
                           onChange={() => toggleSelection(entry.filename)}
                           onClick={e => e.stopPropagation()}
-                          className="w-4 h-4 accent-blue-600 cursor-pointer shadow-sm hover:scale-110 transition-transform"
+                          aria-label={`Select ${entry.filename}`}
+                          className="w-4 h-4 accent-blue-600 cursor-pointer"
                         />
                       )}
                     </div>
                     <button
                       onClick={() => { fetchSourceContent(entry.filename); setSearchQuery(''); setTagFilter([]); }}
-                      className="flex-1 text-left py-3 min-w-0 pr-2"
+                      className="focus-ring flex-1 text-left py-2.5 min-w-0 pr-1 rounded-control"
                     >
-                      <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1 truncate">{entry.filename}</div>
+                      <div className="text-sm font-medium text-fg mb-1 truncate">{entry.filename}</div>
                       {entry.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
-                          {entry.tags.map(t => (
-                            <span key={t} className="text-[10px] px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium uppercase tracking-tight whitespace-nowrap">{t}</span>
-                          ))}
+                          {entry.tags.map(t => <Badge key={t} tone="accent">{t}</Badge>)}
                         </div>
                       )}
                     </button>
@@ -574,9 +544,12 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
           </div>
         ) : (
           sources.length === 0 ? (
-            <p className="text-gray-500 text-sm p-4">No source files found. Upload some data!</p>
+            <div className="px-4 py-8 text-center">
+              <p className="text-sm text-fg-muted mb-3">No sources yet. Add documents, callsheets or web pages to build the wiki from.</p>
+              <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAddModal(true)}>Add sources</Button>
+            </div>
           ) : (
-            <ul className="space-y-1 pb-4">
+            <ul className="px-2 pt-1 space-y-px pb-4">
               {sources.map((source) => (
                 <li 
                   key={source}
@@ -590,22 +563,26 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                       checked={selectedItems.has(source)}
                       onChange={() => toggleSelection(source)}
                       onClick={e => e.stopPropagation()}
-                      className="absolute left-3 z-10 w-4 h-4 accent-blue-600 cursor-pointer shadow-sm hover:scale-110 transition-transform"
+                      aria-label={`Select ${source}`}
+                      className="absolute left-2 z-10 w-3.5 h-3.5 accent-blue-600 cursor-pointer"
                     />
                   )}
                     <button
                       onClick={() => fetchSourceContent(source)}
-                      className={`w-full text-left py-2.5 pl-9 pr-3 rounded-lg text-sm transition-colors flex items-center justify-between ${
+                      aria-current={selectedSource === source ? 'page' : undefined}
+                      className={`focus-ring w-full min-h-8 text-left py-1.5 pl-7 pr-2 rounded-control text-sm transition-colors flex items-center ${
                         selectedSource === source
-                          ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold'
-                          : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                          ? 'bg-accent-soft text-accent-fg font-medium'
+                          : 'hover:bg-surface-muted text-fg'
                       }`}
                     >
-                    <span className="flex items-start text-left max-w-[88%] min-w-0">
-                      <FileCheck className={`w-4 h-4 mr-2 mt-0.5 shrink-0 ${sourcesMetadata[source]?.ingested ? 'text-green-500' : 'text-gray-400 opacity-40'}`} />
-                      <span className="break-all line-clamp-2">{source}</span>
+                    <span className="flex items-start text-left min-w-0">
+                      <FileCheck
+                        className={`w-4 h-4 mr-2 mt-0.5 shrink-0 ${sourcesMetadata[source]?.ingested ? 'text-green-500' : 'text-fg-subtle opacity-60'}`}
+                        aria-label={sourcesMetadata[source]?.ingested ? 'Ingested' : 'Not ingested yet'}
+                      />
+                      <span className="break-all line-clamp-2 leading-5">{source}</span>
                     </span>
-                    {selectedSource === source && <ChevronRight className="w-4 h-4" />}
                   </button>
                 </li>
               ))}
@@ -627,99 +604,56 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
       {/* Main Content - Source View */}
       <div className={`flex-grow overflow-y-auto bg-white dark:bg-gray-900 flex-col ${!isDesktop && showMobileList ? 'hidden' : 'flex'} ${!isDesktop ? 'pb-24' : ''}`}>
         {/* Navigation Header */}
-        <div className="hidden lg:flex border-b dark:border-gray-800 px-8 py-4 items-center justify-between sticky top-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-10">
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handleBack}
-              disabled={historyStack.length === 0}
-              className={`p-1.5 rounded-md transition-colors ${
-                historyStack.length === 0 ? 'text-gray-300 dark:text-gray-700 cursor-not-allowed' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-              title="Back"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={handleForward}
-              disabled={forwardStack.length === 0}
-              className={`p-1.5 rounded-md transition-colors ${
-                forwardStack.length === 0 ? 'text-gray-300 dark:text-gray-700 cursor-not-allowed' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-              title="Forward"
-            >
-              <ArrowRight className="w-5 h-5" />
-            </button>
+        <div className="hidden lg:flex border-b border-line px-6 h-14 shrink-0 items-center justify-between gap-4 sticky top-0 bg-surface/85 backdrop-blur-sm z-10">
+          <div className="flex items-center gap-1 min-w-0">
+            <IconButton label="Back" disabled={historyStack.length === 0} onClick={handleBack} icon={<ArrowLeft className="w-4 h-4" />} />
+            <IconButton label="Forward" disabled={forwardStack.length === 0} onClick={handleForward} icon={<ArrowRight className="w-4 h-4" />} />
             {selectedSource && (
-              <div className="flex items-center ml-4 space-x-3 min-w-0">
-                <span className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate max-w-[160px] sm:max-w-xs">
-                  {selectedSource}
-                </span>
-                {sourcesMetadata[selectedSource]?.ingested ? (
-                  <span className="flex items-center px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 text-[10px] font-bold uppercase tracking-wider border border-green-100 dark:border-green-800">
-                    <Database className="w-3 h-3 mr-1" />
-                    Ingested
-                  </span>
-                ) : (
-                  <span className="flex items-center px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider border border-amber-100 dark:border-amber-800">
-                    Pending
-                  </span>
-                )
-                }
+              <div className="flex items-center ml-2 gap-2 min-w-0">
+                <span className="text-sm font-medium text-fg truncate" title={selectedSource}>{selectedSource}</span>
+                {sourcesMetadata[selectedSource]?.ingested
+                  ? <Badge tone="success"><Database className="w-3 h-3" aria-hidden="true" />Ingested</Badge>
+                  : <Badge tone="warning">Not ingested</Badge>}
               </div>
             )}
           </div>
-          
+
           {selectedSource && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-1 shrink-0">
               {selectedItems.size === 0 && (
                 <>
                   {!sourcesMetadata[selectedSource]?.ingested && (
-                    <button
-                      onClick={handleIngest}
-                      disabled={!!ingesting}
-                      className="flex items-center px-3 py-1.5 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors disabled:bg-blue-400"
-                    >
-                      {ingesting === selectedSource ? (
-                        <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                      ) : (
-                        <Database className="w-4 h-4 mr-1.5" />
-                      )}
-                      {ingesting === selectedSource ? 'Ingesting...' : 'Ingest'}
-                    </button>
+                    <Button variant="primary" loading={ingesting === selectedSource} disabled={!!ingesting} onClick={handleIngest} icon={<Database className="w-4 h-4" />}>
+                      {ingesting === selectedSource ? 'Ingesting…' : 'Ingest'}
+                    </Button>
                   )}
-                  <button
-                    onClick={handleDownload}
-                    className="p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
-                    title="Download Source"
-                  >
-                    <Download className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                    className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors disabled:opacity-50"
-                    title="Move to Archive"
-                  >
-                    {isDeleting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
-                  </button>
+                  <span className="flex items-center gap-0.5 ml-1 pl-1 border-l border-line">
+                    <IconButton label="Download source" onClick={handleDownload} icon={<Download className="w-4 h-4" />} />
+                    <IconButton label="Archive source" variant="danger" loading={isDeleting} onClick={handleDelete} icon={<Trash2 className="w-4 h-4" />} />
+                  </span>
                 </>
               )}
-              {selectedItems.size > 0 && (
-                <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-md border border-amber-100">
-                  Bulk mode active
-                </span>
-              )}
+              {selectedItems.size > 0 && <Badge tone="warning">Bulk mode active</Badge>}
             </div>
           )}
         </div>
 
         {selectedSource && (
-          <div className="flex flex-wrap items-center gap-1.5 px-6 pb-3 pt-1 border-b border-gray-100 dark:border-gray-800 bg-gray-50/30 dark:bg-gray-800/30">
+          <div className="flex flex-wrap items-center gap-1.5 px-5 sm:px-8 pt-5">
+            {!isDesktop && (
+              sourcesMetadata[selectedSource]?.ingested
+                ? <Badge tone="success"><Database className="w-3 h-3" aria-hidden="true" />Ingested</Badge>
+                : <Badge tone="warning">Not ingested</Badge>
+            )}
             {sourceTags.map(tag => (
               <span key={tag}
-                    className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-800 shadow-sm font-medium">
+                    className="inline-flex items-center gap-0.5 h-6 pl-2 pr-0.5 rounded-control bg-accent-soft text-accent-fg text-xs font-medium">
                 {tag}
-                <button onClick={() => handleRemoveSourceTag(tag)} className="text-blue-500 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-200">×</button>
+                <button onClick={() => handleRemoveSourceTag(tag)}
+                        aria-label={`Remove tag ${tag}`}
+                        className="focus-ring inline-flex items-center justify-center w-5 h-5 rounded-control hover:bg-accent/15">
+                  <X className="w-3 h-3" aria-hidden="true" />
+                </button>
               </span>
             ))}
             {addingTag ? (
@@ -730,23 +664,28 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                          if (e.key === 'Enter') handleAddSourceTag(newTagInput);
                          if (e.key === 'Escape') { setAddingTag(false); setNewTagInput(''); }
                        }}
-                       placeholder="tag name"
-                       className="text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-0.5 text-gray-900 dark:text-gray-100 outline-none w-28"
+                       placeholder="Tag name"
+                       aria-label="New tag"
+                       className="focus-ring h-6 w-32 text-xs bg-surface border border-line rounded-control px-2 text-fg placeholder:text-fg-subtle"
                        list="source-tag-vocab" />
                 <datalist id="source-tag-vocab">
                   {tagVocabulary.filter(t => !sourceTags.includes(t)).map(t => <option key={t} value={t} />)}
                 </datalist>
               </div>
             ) : (
-              <button onClick={() => setAddingTag(true)} className="text-xs text-gray-500 hover:text-gray-300 px-1">+ tag</button>
+              <button onClick={() => setAddingTag(true)}
+                      className="focus-ring inline-flex items-center gap-1 h-6 px-2 rounded-control text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-muted border border-dashed border-line">
+                <Plus className="w-3 h-3" aria-hidden="true" />
+                Add tag
+              </button>
             )}
           </div>
         )}
 
-        <div className="p-8 flex-grow pb-28 lg:pb-8 min-w-0 overflow-x-hidden">
+        <div className="px-5 py-6 sm:px-8 sm:py-6 flex-grow pb-28 lg:pb-8 min-w-0 overflow-x-hidden">
           {contentLoading ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="animate-spin mr-2" /> Loading source content...
+            <div className="flex items-center justify-center h-full text-sm text-fg-muted" role="status">
+              <Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading source…
             </div>
           ) : content ? (
             selectedSource?.endsWith('.md') ? (
@@ -756,14 +695,16 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                    return (
                      <>
                        {tags.length > 0 && (
-                         <div className="flex flex-wrap gap-2 mb-8 p-4 bg-gray-50/80 dark:bg-gray-800/80 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm backdrop-blur-sm">
+                         <dl className="not-prose grid grid-cols-[minmax(6rem,auto)_1fr] sm:grid-cols-[9rem_1fr] gap-x-4 gap-y-1.5 mb-8 px-4 py-3 rounded-surface border border-line bg-surface-muted/60 text-sm">
                            {tags.map((t, idx) => (
-                             <span key={idx} className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 shadow-sm uppercase tracking-wider">
-                               <span className="text-gray-400 dark:text-gray-500 mr-2 text-[10px]">{t.key}:</span>
-                               <span className="text-blue-600 dark:text-blue-400 font-bold">{t.value}</span>
-                             </span>
+                             <React.Fragment key={idx}>
+                               <dt className="text-fg-muted truncate py-0.5" title={t.key}>
+                                 {(k => k.charAt(0).toUpperCase() + k.slice(1))(t.key.replace(/_/g, ' '))}
+                               </dt>
+                               <dd className="min-w-0 py-0.5 text-fg break-words">{t.value}</dd>
+                             </React.Fragment>
                            ))}
-                         </div>
+                         </dl>
                        )}
                        <ReactMarkdown
                          remarkPlugins={[remarkGfm]}
@@ -771,7 +712,7 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                            a: ({ node, ...props }) => (
                              <a 
                                {...props} 
-                               className="text-blue-600 hover:underline" 
+                               className="text-blue-600 dark:text-blue-400 hover:underline" 
                                target="_blank" 
                                rel="noopener noreferrer" 
                              />
@@ -785,17 +726,19 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
                 })()}
               </div>
             ) : (
-              <div className="bg-gray-50 dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                <pre className="whitespace-pre-wrap font-mono text-sm text-gray-800 dark:text-gray-200 leading-relaxed">
+              <div className="max-w-4xl mx-auto bg-surface-muted p-5 rounded-surface border border-line">
+                <pre className="whitespace-pre-wrap break-words font-mono text-[13px] text-fg leading-relaxed">
                   {content}
                 </pre>
               </div>
             )
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-600">
-              <FileCheck className="w-16 h-16 mb-4 opacity-20" />
-              <p>Select a source file from the list to view its content.</p>
-              <p className="text-sm mt-2 italic text-gray-300 dark:text-gray-700">PDFs will show extracted text.</p>
+            <div className="flex flex-col items-center justify-center h-full text-center px-6">
+              <div className="w-12 h-12 rounded-surface bg-surface-muted flex items-center justify-center mb-4">
+                <FileCheck className="w-6 h-6 text-fg-subtle" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-medium text-fg">Select a source to view it</p>
+              <p className="text-sm text-fg-muted mt-1">PDFs show their extracted text.</p>
             </div>
           )}
         </div>
@@ -825,65 +768,24 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
       {!isDesktop && !showMobileList && selectedSource && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center">
           {showActionMenu && (
-            <div className="flex flex-col items-stretch space-y-3 mb-4 animate-in slide-in-from-bottom-2 fade-in duration-200">
-              {selectedItems.size === 0 && (
-                <>
-                  {!sourcesMetadata[selectedSource]?.ingested && (
-                    <button
-                      onClick={() => { handleIngest(); setShowActionMenu(false); }}
-                      disabled={!!ingesting}
-                      className="flex justify-start items-center px-5 py-2 bg-blue-600 text-white rounded-full shadow-md text-sm font-medium hover:bg-blue-700 transition-colors disabled:bg-blue-400"
-                    >
-                      {ingesting === selectedSource ? (
-                        <Loader2 className="w-4 h-4 animate-spin mr-3" />
-                      ) : (
-                        <Database className="w-4 h-4 mr-3" />
-                      )}
-                      {ingesting === selectedSource ? 'Ingesting...' : 'Ingest'}
-                    </button>
-                  )}
-                  
-                  <button
-                    onClick={() => { handleDownload(); setShowActionMenu(false); }}
-                    className="flex justify-start items-center px-5 py-2 bg-white text-gray-700 rounded-full shadow-md text-sm font-medium hover:bg-gray-50 transition-colors"
-                  >
-                    <Download className="w-4 h-4 mr-3" />
-                    Download
-                  </button>
-                  <button
-                    onClick={() => { handleDelete(); setShowActionMenu(false); }}
-                    disabled={isDeleting}
-                    className="flex justify-start items-center px-5 py-2 bg-red-50 text-red-600 rounded-full shadow-md text-sm font-medium hover:bg-red-100 transition-colors disabled:opacity-50"
-                  >
-                    {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-3" /> : <Trash2 className="w-4 h-4 mr-3" />}
-                    Archive
-                  </button>
-                </>
-              )}
-              {selectedItems.size > 0 && (
-                <div className="bg-gray-900/90 backdrop-blur-md p-4 rounded-3xl shadow-2xl border border-white/10 space-y-3">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-1">{selectedItems.size} Selected</div>
-                  <button
-                    onClick={() => { handleBulkIngest(); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-blue-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Ingest
-                  </button>
-                  <button
-                    onClick={() => { handleBulkDownloadSources(); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-gray-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Download
-                  </button>
-                  <button
-                    onClick={() => { setShowConfirm(true); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-red-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Archive
-                  </button>
-                </div>
-              )}
-            </div>
+            selectedItems.size === 0 ? (
+              <ActionMenu title={selectedSource}>
+                {!sourcesMetadata[selectedSource]?.ingested && (
+                  <ActionMenuItem tone="accent" icon={<Database className="w-4 h-4" />} loading={ingesting === selectedSource} disabled={!!ingesting}
+                    onClick={() => { handleIngest(); setShowActionMenu(false); }}>
+                    {ingesting === selectedSource ? 'Ingesting…' : 'Ingest'}
+                  </ActionMenuItem>
+                )}
+                <ActionMenuItem icon={<Download className="w-4 h-4" />} onClick={() => { handleDownload(); setShowActionMenu(false); }}>Download</ActionMenuItem>
+                <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} loading={isDeleting} onClick={() => { handleDelete(); setShowActionMenu(false); }}>Archive</ActionMenuItem>
+              </ActionMenu>
+            ) : (
+              <ActionMenu title={`${selectedItems.size} selected`}>
+                <ActionMenuItem tone="accent" icon={<Database className="w-4 h-4" />} onClick={() => { handleBulkIngest(); setShowActionMenu(false); }}>Ingest selected</ActionMenuItem>
+                <ActionMenuItem icon={<Download className="w-4 h-4" />} onClick={() => { handleBulkDownloadSources(); setShowActionMenu(false); }}>Download selected</ActionMenuItem>
+                <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => { setShowConfirm(true); setShowActionMenu(false); }}>Archive selected</ActionMenuItem>
+              </ActionMenu>
+            )
           )}
           
           <Fab

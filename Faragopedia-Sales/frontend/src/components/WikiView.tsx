@@ -10,7 +10,7 @@ import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
 import { formatPageName } from '../utils/formatPageName';
-import { Fab, Button, IconButton, Badge, Input } from './ui';
+import { Fab, Button, IconButton, Badge, Input, ActionMenu, ActionMenuItem } from './ui';
 import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
 import ErrorToast from './ErrorToast';
@@ -2065,124 +2065,55 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       {!isDesktop && !showMobileList && !showChat && selectedPage && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center">
           {showActionMenu && (
-            <div className="flex flex-col items-stretch space-y-3 mb-4 animate-in slide-in-from-bottom-2 fade-in duration-200">
-              {selectedPages.size === 0 && (
-                <>
-                  {showMobileRenameInput ? (
-                    <div className="bg-white dark:bg-gray-800 rounded-full shadow-md px-5 py-3 flex gap-2">
-                      <input
-                        type="text"
-                        value={renamePageValue}
-                        onChange={(e) => setRenamePageValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && selectedPage) handleRenamePage(selectedPage);
-                          if (e.key === 'Escape') { setShowMobileRenameInput(false); setRenamePageValue(''); }
-                        }}
-                        autoFocus
-                        className="flex-1 px-2 py-1 text-sm border border-blue-400 rounded bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-                      />
-                      <button
-                        onClick={() => selectedPage && handleRenamePage(selectedPage)}
-                        className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={() => { setShowMobileRenameInput(false); setRenamePageValue(''); }}
-                        className="px-3 py-1 text-xs bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-gray-100 rounded hover:bg-gray-400"
-                      >
-                        Cancel
-                      </button>
+            selectedPages.size === 0 ? (
+              showMobileRenameInput ? (
+                <ActionMenu title="Rename page">
+                  <div className="p-2 flex flex-col gap-2">
+                    <Input
+                      aria-label="New page name"
+                      value={renamePageValue}
+                      onChange={(e) => setRenamePageValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && selectedPage) handleRenamePage(selectedPage);
+                        if (e.key === 'Escape') { setShowMobileRenameInput(false); setRenamePageValue(''); }
+                      }}
+                      autoFocus
+                      className="h-10"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button size="lg" variant="ghost" onClick={() => { setShowMobileRenameInput(false); setRenamePageValue(''); }}>Cancel</Button>
+                      <Button size="lg" variant="primary" onClick={() => selectedPage && handleRenamePage(selectedPage)}>Save</Button>
                     </div>
-                  ) : (
+                  </div>
+                </ActionMenu>
+              ) : (
+                <ActionMenu title={selectedPage ? pageLabel(selectedPage) : undefined}>
+                  {isEditing ? (
                     <>
-                      {isEditing ? (
-                        <>
-                          <button
-                            onClick={() => { handleSave(); setShowActionMenu(false); }}
-                            disabled={isSaving}
-                            className="flex justify-start items-center px-5 py-2 bg-green-600 text-white rounded-full shadow-md text-sm font-medium hover:bg-green-700 transition-colors disabled:opacity-50"
-                          >
-                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-3" /> : <Save className="w-4 h-4 mr-3" />}
-                            Save
-                          </button>
-                          <button
-                            onClick={() => {
-                              setIsEditing(false);
-                              setEditedContent(content || '');
-                              setShowActionMenu(false);
-                            }}
-                            disabled={isSaving}
-                            className="flex justify-start items-center px-5 py-2 bg-gray-100 text-gray-700 rounded-full shadow-md text-sm font-medium hover:bg-gray-200 transition-colors"
-                          >
-                            <X className="w-4 h-4 mr-3" />
-                            Cancel
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          onClick={() => { setIsEditing(true); setShowActionMenu(false); }}
-                          className="flex justify-start items-center px-5 py-2 bg-white text-gray-700 rounded-full shadow-md text-sm font-medium hover:bg-gray-50 transition-colors"
-                        >
-                          <Edit3 className="w-4 h-4 mr-3" />
-                          Edit
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          if (selectedPage) setRenamePageValue(selectedPage.split('/').pop()?.replace('.md', '').replace(/-/g, ' ') || '');
-                          setShowMobileRenameInput(true);
-                        }}
-                        className="flex justify-start items-center px-5 py-2 bg-white text-gray-700 rounded-full shadow-md text-sm font-medium hover:bg-gray-50 transition-colors"
-                      >
-                        <Pencil className="w-4 h-4 mr-3" />
-                        Rename
-                      </button>
-
-                      <button
-                        onClick={() => { handleDownload(); setShowActionMenu(false); }}
-                        className="flex justify-start items-center px-5 py-2 bg-white text-gray-700 rounded-full shadow-md text-sm font-medium hover:bg-gray-50 transition-colors"
-                      >
-                        <Download className="w-4 h-4 mr-3" />
-                        Download
-                      </button>
-                      <button
-                        onClick={() => { handleDelete(); setShowActionMenu(false); }}
-                        disabled={isDeleting}
-                        className="flex justify-start items-center px-5 py-2 bg-red-50 text-red-600 rounded-full shadow-md text-sm font-medium hover:bg-red-100 transition-colors disabled:opacity-50"
-                      >
-                        {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-3" /> : <Trash2 className="w-4 h-4 mr-3" />}
-                        Archive
-                      </button>
+                      <ActionMenuItem tone="success" icon={<Save className="w-4 h-4" />} loading={isSaving}
+                        onClick={() => { handleSave(); setShowActionMenu(false); }}>Save</ActionMenuItem>
+                      <ActionMenuItem icon={<X className="w-4 h-4" />} disabled={isSaving}
+                        onClick={() => { setIsEditing(false); setEditedContent(content || ''); setShowActionMenu(false); }}>Cancel editing</ActionMenuItem>
                     </>
+                  ) : (
+                    <ActionMenuItem icon={<Edit3 className="w-4 h-4" />} onClick={() => { setIsEditing(true); setShowActionMenu(false); }}>Edit</ActionMenuItem>
                   )}
-                </>
-              )}
-              {selectedPages.size > 0 && (
-                <div className="bg-gray-900/90 backdrop-blur-md p-4 rounded-3xl shadow-2xl border border-white/10 space-y-3">
-                  <div className="text-xs font-bold text-gray-400 uppercase tracking-widest text-center mb-1">{selectedPages.size} Selected</div>
-                  <button
-                    onClick={() => { setShowBulkMoveDialog(true); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-blue-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Move
-                  </button>
-                  <button
-                    onClick={() => { handleBulkDownloadPages(); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-gray-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Download
-                  </button>
-                  <button
-                    onClick={() => { setShowConfirm(true); setShowActionMenu(false); }}
-                    className="w-full flex justify-center items-center py-3 bg-red-600 text-white rounded-2xl font-bold"
-                  >
-                    Bulk Archive
-                  </button>
-                </div>
-              )}
-            </div>
+                  <ActionMenuItem icon={<Pencil className="w-4 h-4" />} onClick={() => {
+                    if (selectedPage) setRenamePageValue(selectedPage.split('/').pop()?.replace('.md', '').replace(/-/g, ' ') || '');
+                    setShowMobileRenameInput(true);
+                  }}>Rename</ActionMenuItem>
+                  <ActionMenuItem icon={<Download className="w-4 h-4" />} onClick={() => { handleDownload(); setShowActionMenu(false); }}>Download</ActionMenuItem>
+                  <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} loading={isDeleting}
+                    onClick={() => { handleDelete(); setShowActionMenu(false); }}>Archive</ActionMenuItem>
+                </ActionMenu>
+              )
+            ) : (
+              <ActionMenu title={`${selectedPages.size} selected`}>
+                <ActionMenuItem tone="accent" icon={<MoveRight className="w-4 h-4" />} onClick={() => { setShowBulkMoveDialog(true); setShowActionMenu(false); }}>Move selected</ActionMenuItem>
+                <ActionMenuItem icon={<Download className="w-4 h-4" />} onClick={() => { handleBulkDownloadPages(); setShowActionMenu(false); }}>Download selected</ActionMenuItem>
+                <ActionMenuItem tone="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => { setShowConfirm(true); setShowActionMenu(false); }}>Archive selected</ActionMenuItem>
+              </ActionMenu>
+            )
           )}
           
           <Fab
