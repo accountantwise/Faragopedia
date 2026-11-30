@@ -26,6 +26,10 @@ class BulkFilenames(BaseModel):
 class BulkPaths(BaseModel):
     paths: List[str]
 
+class BulkArchive(BaseModel):
+    paths: List[str]
+    unlink: bool = False  # turn links to these pages into plain text (restore can relink)
+
 class BulkMove(BaseModel):
     paths: List[str]
     destination: str
@@ -633,17 +637,38 @@ async def bulk_archive_sources(wm: WM, payload: BulkFilenames):
 
 
 @router.delete("/pages/bulk")
-async def bulk_archive_pages(wm: WM, payload: BulkPaths):
+async def bulk_archive_pages(wm: WM, payload: BulkArchive):
     archived = []
     errors = []
+    unlinked_links = 0
+    unlinked_pages: set[str] = set()
+    leaving = set()
+    for path in payload.paths:
+        try:
+            leaving.add(safe_wiki_filename(path, wm))
+        except ValueError:
+            pass
     for path in payload.paths:
         try:
             safe_path = safe_wiki_filename(path, wm)
-            await wm.archive_page(safe_path)
+            result = await wm.archive_page(safe_path, unlink=payload.unlink, skip=leaving)
             archived.append(path)
+            unlinked_links += result["unlinked_links"]
+            unlinked_pages.update(result["unlinked_pages"])
         except Exception:
             errors.append(path)
-    return {"archived": archived, "errors": errors}
+    return {"archived": archived, "errors": errors,
+            "unlinked_links": unlinked_links, "unlinked_pages": sorted(unlinked_pages)}
+
+
+@router.post("/pages/backlinks")
+async def backlinks_for_pages(wm: WM, payload: BulkPaths):
+    """Pages linking to each of `paths`, ignoring links between them. For the archive dialog."""
+    try:
+        safe = [safe_wiki_filename(p, wm) for p in payload.paths]
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return await asyncio.to_thread(wm.get_backlinks_for, safe)
 
 
 @router.post("/pages/bulk-move")
@@ -732,14 +757,14 @@ async def bulk_download_sources(payload: BulkFilenames):
 
 
 @router.delete("/pages/{path:path}")
-async def delete_page(wm: WM, path: str):
+async def delete_page(wm: WM, path: str, unlink: bool = False):
     try:
         safe_path = safe_wiki_filename(path, wm)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     try:
-        await wm.archive_page(safe_path)
-        return {"message": "Page moved to archive"}
+        result = await wm.archive_page(safe_path, unlink=unlink)
+        return {"message": "Page moved to archive", **result}
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Page not found")
     except Exception as e:
@@ -763,6 +788,11 @@ async def list_archived_pages(wm: WM):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error listing archived pages: {str(e)}")
 
+@router.get("/archive/unlinked")
+async def list_unlinked_archived_pages(wm: WM):
+    """Archived pages whose links were turned into plain text and can be put back."""
+    return wm.list_unlinked()
+
 @router.get("/archive/sources")
 async def list_archived_sources(wm: WM):
     try:
@@ -771,13 +801,16 @@ async def list_archived_sources(wm: WM):
         raise HTTPException(status_code=500, detail=f"Error listing archived sources: {str(e)}")
 
 @router.post("/archive/bulk/restore")
-async def bulk_restore_archive_items(wm: WM, payload: BulkArchiveItems):
+async def bulk_restore_archive_items(wm: WM, payload: BulkArchiveItems, relink: bool = False):
     restored = []
     errors = []
+    relinked = not_relinked = 0
     for page in payload.pages:
         try:
             safe_name = safe_wiki_filename(page, wm)
-            await wm.restore_page(safe_name)
+            result = await wm.restore_page(safe_name, relink=relink)
+            relinked += result["relinked"]
+            not_relinked += result["not_relinked"]
             restored.append(f"page:{page}")
         except Exception:
             errors.append(f"page:{page}")
@@ -788,7 +821,7 @@ async def bulk_restore_archive_items(wm: WM, payload: BulkArchiveItems):
             restored.append(f"source:{source}")
         except Exception:
             errors.append(f"source:{source}")
-    return {"restored": restored, "errors": errors}
+    return {"restored": restored, "errors": errors, "relinked": relinked, "not_relinked": not_relinked}
 
 @router.delete("/archive/bulk/permanent")
 async def bulk_delete_archive_items_permanent(wm: WM, payload: BulkArchiveItems):
@@ -811,11 +844,11 @@ async def bulk_delete_archive_items_permanent(wm: WM, payload: BulkArchiveItems)
     return {"deleted": deleted, "errors": errors}
 
 @router.post("/archive/pages/{filename:path}/restore")
-async def restore_page(wm: WM, filename: str):
+async def restore_page(wm: WM, filename: str, relink: bool = False):
     try:
         safe_name = safe_wiki_filename(filename, wm)
-        await wm.restore_page(safe_name)
-        return {"message": "Page restored from archive"}
+        result = await wm.restore_page(safe_name, relink=relink)
+        return {"message": "Page restored from archive", **result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except FileNotFoundError:
