@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, X } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, X, Check, ArrowLeft, ArrowRight, Sparkles, Upload, Rocket } from 'lucide-react';
+import { Button, IconButton, Badge, Field, Input, Textarea, Select, Checkbox } from './ui';
+import octopusMark from '../assets/octopus-mark-white.svg';
 import { API_BASE } from '../config';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -83,51 +85,52 @@ const FieldEditor: React.FC<{
   onDelete: () => void;
 }> = ({ field, onChange, onDelete }) => {
   const [expanded, setExpanded] = useState(false);
+  const id = useId();
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg mb-1">
-      <div
-        className="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800"
-        onClick={() => setExpanded(e => !e)}
-      >
-        {expanded ? <ChevronDown className="w-3 h-3 text-gray-400" /> : <ChevronRight className="w-3 h-3 text-gray-400" />}
-        <span className="text-sm flex-1 font-mono text-gray-900 dark:text-gray-100">{field.name || <span className="text-gray-400 italic">unnamed</span>}</span>
-        <span className="text-xs px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">{field.type}</span>
-        {field.required && <span className="text-xs text-green-600 dark:text-green-400">required</span>}
-        <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-400 hover:text-red-600 ml-1"><Trash2 className="w-3 h-3" /></button>
+    <div className="border border-line rounded-control bg-surface">
+      <div className="flex items-center gap-2 pl-1 pr-1 h-9">
+        <button
+          type="button"
+          onClick={() => setExpanded(e => !e)}
+          aria-expanded={expanded}
+          className="focus-ring flex-1 min-w-0 h-8 flex items-center gap-2 px-1.5 rounded-control text-left hover:bg-surface-muted"
+        >
+          {expanded ? <ChevronDown className="w-3.5 h-3.5 text-fg-subtle" aria-hidden="true" /> : <ChevronRight className="w-3.5 h-3.5 text-fg-subtle" aria-hidden="true" />}
+          <span className="text-sm flex-1 truncate font-mono text-fg">{field.name || <span className="text-fg-subtle italic font-sans">Unnamed field</span>}</span>
+          <Badge tone="accent">{field.type}</Badge>
+          {field.required && <Badge tone="success">Required</Badge>}
+        </button>
+        <IconButton label={`Delete field ${field.name || ''}`.trim()} size="sm" variant="danger" tooltip={false} onClick={onDelete} icon={<Trash2 className="w-3.5 h-3.5" />} />
       </div>
       {expanded && (
-        <div className="px-3 pb-3 pt-1 grid grid-cols-2 gap-2 border-t border-gray-100">
-          <div>
-            <label className="text-xs text-gray-500 block mb-1">Name</label>
-            <input className="w-full border dark:border-gray-700 rounded px-2 py-1 text-sm dark:bg-gray-800 dark:text-white" value={field.name} onChange={e => onChange({ ...field, name: e.target.value })} />
-          </div>
-          <div>
-            <label className="text-xs text-gray-500 block mb-1">Type</label>
-            <select className="w-full border dark:border-gray-700 rounded px-2 py-1 text-sm dark:bg-gray-800 dark:text-white" value={field.type} onChange={e => onChange({ ...field, type: e.target.value as EntityField['type'] })}>
+        <div className="px-3 pb-3 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-line">
+          <Field label="Name" htmlFor={`${id}-name`}>
+            <Input id={`${id}-name`} className="font-mono" value={field.name} onChange={e => onChange({ ...field, name: e.target.value })} />
+          </Field>
+          <Field label="Type" htmlFor={`${id}-type`}>
+            <Select id={`${id}-type`} value={field.type} onChange={e => onChange({ ...field, type: e.target.value as EntityField['type'] })}>
               {(['string', 'date', 'integer', 'enum', 'list'] as const).map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </div>
+            </Select>
+          </Field>
           {field.type === 'enum' && (
-            <div className="col-span-2">
-              <label className="text-xs text-gray-500 block mb-1">Enum values (comma-separated)</label>
-              <input className="w-full border dark:border-gray-700 rounded px-2 py-1 text-sm dark:bg-gray-800 dark:text-white" value={(field.values || []).join(', ')} onChange={e => onChange({ ...field, values: e.target.value.split(',').map(v => v.trim()).filter(Boolean) })} />
-            </div>
+            <Field label="Allowed values" hint="Separate with commas." htmlFor={`${id}-values`} className="sm:col-span-2">
+              <Input id={`${id}-values`} value={(field.values || []).join(', ')} onChange={e => onChange({ ...field, values: e.target.value.split(',').map(v => v.trim()).filter(Boolean) })} />
+            </Field>
           )}
-          <div className="col-span-2 flex items-center gap-2">
-            <input type="checkbox" id={`req-${field.name}`} checked={!!field.required} onChange={e => onChange({ ...field, required: e.target.checked })} />
-            <label htmlFor={`req-${field.name}`} className="text-xs text-gray-500">Required</label>
-          </div>
-          <div className="col-span-2">
-            <label className="text-xs text-gray-500 block mb-1">Description (optional)</label>
-            <input className="w-full border dark:border-gray-700 rounded px-2 py-1 text-sm dark:bg-gray-800 dark:text-white" value={field.description || ''} onChange={e => onChange({ ...field, description: e.target.value })} />
-          </div>
+          <Field label="Description" hint="Optional. Helps the AI fill this field in." htmlFor={`${id}-desc`} className="sm:col-span-2">
+            <Input id={`${id}-desc`} value={field.description || ''} onChange={e => onChange({ ...field, description: e.target.value })} />
+          </Field>
+          <label className="sm:col-span-2 inline-flex items-center gap-2 text-sm text-fg cursor-pointer">
+            <Checkbox checked={!!field.required} onChange={e => onChange({ ...field, required: e.target.checked })} />
+            Required
+          </label>
         </div>
       )}
     </div>
   );
 };
 
-// ── Entity card sub-component ─────────────────────────────────────────────────
+// ── Section (entity type) card ───────────────────────────────────────────────
 
 const EntityCard: React.FC<{
   et: EntityType;
@@ -137,75 +140,91 @@ const EntityCard: React.FC<{
 }> = ({ et, badge, onChange, onDelete }) => {
   const [expanded, setExpanded] = useState(true);
   const [newSection, setNewSection] = useState('');
+  const id = useId();
 
   return (
-    <div className="border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 shadow-sm mb-3">
-      <div className="flex items-center gap-3 px-4 py-3 cursor-pointer" onClick={() => setExpanded(e => !e)}>
-        {expanded ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
-        <div className="flex-1">
-          <div className="text-xs text-gray-400 font-mono">folder: {et.folder_name || '—'}</div>
-          <div className="font-semibold text-gray-800 dark:text-gray-100">{et.display_name || <span className="text-gray-400 italic">Unnamed</span>}</div>
-        </div>
-        {badge && <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">{badge}</span>}
-        {!expanded && <span className="text-xs text-gray-400">{et.fields.length} fields · {et.sections.length} sections</span>}
-        <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="text-red-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+    <div className="border border-line rounded-surface bg-surface">
+      <div className="flex items-center gap-2 pl-2 pr-2 py-2">
+        <button
+          type="button"
+          onClick={() => setExpanded(e => !e)}
+          aria-expanded={expanded}
+          className="focus-ring flex-1 min-w-0 flex items-center gap-2.5 px-1.5 py-1 rounded-control text-left hover:bg-surface-muted"
+        >
+          {expanded ? <ChevronDown className="w-4 h-4 text-fg-subtle shrink-0" aria-hidden="true" /> : <ChevronRight className="w-4 h-4 text-fg-subtle shrink-0" aria-hidden="true" />}
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-sm text-fg truncate">{et.display_name || <span className="text-fg-subtle italic font-normal">Unnamed section</span>}</span>
+            <span className="block text-xs text-fg-subtle font-mono truncate">{et.folder_name || '—'}/{!expanded && <span className="font-sans"> · {et.fields.length} fields · {et.sections.length} headings</span>}</span>
+          </span>
+          {badge && <Badge tone={badge === 'new' ? 'accent' : 'success'}>{badge === 'new' ? 'New' : 'Matches existing'}</Badge>}
+        </button>
+        <IconButton label={`Delete section ${et.display_name || ''}`.trim()} size="sm" variant="danger" tooltip={false} onClick={onDelete} icon={<Trash2 className="w-4 h-4" />} />
       </div>
 
       {expanded && (
-        <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-800 pt-3 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Display Name</label>
-              <input
-                className="w-full border dark:border-gray-700 rounded px-2 py-1.5 text-sm dark:bg-gray-800 dark:text-white"
+        <div className="px-4 pb-4 pt-3 border-t border-line space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Display name" htmlFor={`${id}-dn`}>
+              <Input
+                id={`${id}-dn`}
                 value={et.display_name}
                 onChange={e => {
                   const display_name = e.target.value;
                   onChange({ ...et, display_name, folder_name: slugify(display_name), singular: slugify(display_name).replace(/-?s$/, '') });
                 }}
               />
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 block mb-1">Folder slug (editable)</label>
-              <input className="w-full border dark:border-gray-700 rounded px-2 py-1.5 text-sm font-mono dark:bg-gray-800 dark:text-white" value={et.folder_name} onChange={e => onChange({ ...et, folder_name: e.target.value })} />
-            </div>
+            </Field>
+            <Field label="Folder ID" hint="Filled in from the name; you can edit it." htmlFor={`${id}-fn`}>
+              <Input id={`${id}-fn`} className="font-mono" value={et.folder_name} onChange={e => onChange({ ...et, folder_name: e.target.value })} />
+            </Field>
           </div>
-          <div>
-            <label className="text-xs text-gray-500 block mb-1">Description</label>
-            <textarea className="w-full border dark:border-gray-700 rounded px-2 py-1.5 text-sm resize-none dark:bg-gray-800 dark:text-white" rows={2} value={et.description} onChange={e => onChange({ ...et, description: e.target.value })} />
-          </div>
+          <Field label="Description" hint="Tells the AI what belongs in this section." htmlFor={`${id}-desc`}>
+            <Textarea id={`${id}-desc`} rows={2} value={et.description} onChange={e => onChange({ ...et, description: e.target.value })} />
+          </Field>
 
           <div>
-            <div className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Fields</div>
-            {et.fields.map((f, i) => (
-              <FieldEditor
-                key={i}
-                field={f}
-                onChange={updated => { const fields = [...et.fields]; fields[i] = updated; onChange({ ...et, fields }); }}
-                onDelete={() => { const fields = et.fields.filter((_, idx) => idx !== i); onChange({ ...et, fields }); }}
-              />
-            ))}
+            <p className="text-sm font-medium text-fg mb-1.5">Fields</p>
+            <div className="space-y-1">
+              {et.fields.map((f, i) => (
+                <FieldEditor
+                  key={i}
+                  field={f}
+                  onChange={updated => { const fields = [...et.fields]; fields[i] = updated; onChange({ ...et, fields }); }}
+                  onDelete={() => { const fields = et.fields.filter((_, idx) => idx !== i); onChange({ ...et, fields }); }}
+                />
+              ))}
+            </div>
             <button
-              className="w-full mt-1 border border-dashed border-gray-300 dark:border-gray-700 rounded-lg py-1.5 text-sm text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600 flex items-center justify-center gap-1"
+              type="button"
+              className="focus-ring w-full mt-1.5 h-9 border border-dashed border-line rounded-control text-sm text-fg-muted hover:text-fg hover:border-fg-subtle hover:bg-surface-muted flex items-center justify-center gap-1.5 transition-colors"
               onClick={() => onChange({ ...et, fields: [...et.fields, blankField()] })}
             >
-              <Plus className="w-3 h-3" /> Add field
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" /> Add field
             </button>
           </div>
 
           <div>
-            <div className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Sections</div>
-            <div className="flex flex-wrap gap-2">
+            <p className="text-sm font-medium text-fg mb-1">Page headings</p>
+            <p className="text-xs text-fg-muted mb-2">The sections every page of this type starts with.</p>
+            <div className="flex flex-wrap items-center gap-1.5">
               {et.sections.map((s, i) => (
-                <span key={i} className="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-800 dark:text-gray-300 rounded-full px-3 py-1 text-sm">
+                <span key={i} className="inline-flex items-center gap-0.5 h-7 pl-2.5 pr-0.5 rounded-control bg-surface-muted border border-line text-sm text-fg">
                   {s}
-                  <button onClick={() => onChange({ ...et, sections: et.sections.filter((_, idx) => idx !== i) })} className="text-gray-400 hover:text-red-500">×</button>
+                  <button
+                    type="button"
+                    aria-label={`Remove heading ${s}`}
+                    onClick={() => onChange({ ...et, sections: et.sections.filter((_, idx) => idx !== i) })}
+                    className="focus-ring inline-flex items-center justify-center w-6 h-6 rounded-control text-fg-subtle hover:text-danger-fg hover:bg-danger/10"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </span>
               ))}
               <form onSubmit={e => { e.preventDefault(); if (newSection.trim()) { onChange({ ...et, sections: [...et.sections, newSection.trim()] }); setNewSection(''); } }}>
                 <input
-                  className="border border-dashed border-gray-300 dark:border-gray-700 rounded-full px-3 py-1 text-sm w-28 dark:bg-gray-800 dark:text-white"
-                  placeholder="+ section"
+                  aria-label="Add a heading (press Enter)"
+                  className="focus-ring h-7 w-36 rounded-control border border-dashed border-line bg-transparent px-2.5 text-sm text-fg placeholder:text-fg-subtle"
+                  placeholder="Add heading…"
                   value={newSection}
                   onChange={e => setNewSection(e.target.value)}
                 />
@@ -217,6 +236,46 @@ const EntityCard: React.FC<{
     </div>
   );
 };
+
+// ── Shared frame for every step ──────────────────────────────────────────────
+
+const STEPS = ['Organisation', 'Sections', 'Launch'];
+
+const WizardShell: React.FC<{ step: number; reconfigure: boolean; onCancel?: () => void; wide?: boolean; children: React.ReactNode }> = ({ step, reconfigure, onCancel, wide, children }) => (
+  <div className="min-h-screen bg-surface-muted text-fg flex flex-col">
+    <header className="h-14 shrink-0 border-b border-line bg-surface px-4 sm:px-6 flex items-center gap-3">
+      <div className="w-7 h-7 bg-blue-600 rounded-control flex items-center justify-center shrink-0">
+        <img src={octopusMark} alt="" aria-hidden="true" className="w-5 h-5" />
+      </div>
+      <span className="text-sm font-semibold">{reconfigure ? 'Reconfigure wiki' : 'Set up Faragopedia'}</span>
+      {step > 0 && (
+        <ol className="hidden sm:flex items-center gap-2 ml-4 text-xs" aria-label="Progress">
+          {STEPS.map((label, i) => {
+            const n = i + 1;
+            const state = n < step ? 'done' : n === step ? 'current' : 'todo';
+            return (
+              <li key={label} className="flex items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
+                {i > 0 && <span className="w-6 h-px bg-line" aria-hidden="true" />}
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-semibold tabular-nums ${
+                  state === 'todo' ? 'bg-surface-muted text-fg-subtle border border-line' : 'bg-accent text-white'
+                }`}>
+                  {state === 'done' ? <Check className="w-3 h-3" aria-hidden="true" /> : n}
+                </span>
+                <span className={state === 'current' ? 'font-medium text-fg' : 'text-fg-muted'}>{label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <span className="flex-1" />
+      {step > 0 && <span className="sm:hidden text-xs text-fg-muted tabular-nums">Step {step} of 3</span>}
+      {onCancel && <IconButton label="Cancel setup" tooltipSide="left" onClick={onCancel} icon={<X className="w-4 h-4" />} />}
+    </header>
+    <main className={`flex-1 w-full mx-auto px-4 py-6 sm:py-10 ${wide ? 'max-w-5xl' : 'max-w-lg'}`}>
+      {children}
+    </main>
+  </div>
+);
 
 // ── Main SetupWizard component ────────────────────────────────────────────────
 
@@ -369,142 +428,97 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
     input.click();
   };
 
-  // ── Step 0: Getting Started ───────────────────────────────────────────────
+  // ── Step 0: Getting started ──────────────────────────────────────────────
 
   if (step === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl p-8 w-full max-w-md border border-gray-200 dark:border-gray-800 relative">
-          {onCancel && (
-            <button
-              onClick={onCancel}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-              aria-label="Cancel setup"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">Get Started</h1>
-          <p className="text-gray-500 dark:text-gray-400 mb-8">Set up your wiki from scratch or restore from a backup.</p>
-
-          <div className="space-y-3">
-            <button
-              onClick={() => setStep(1)}
-              className="w-full flex flex-col items-start gap-1 px-5 py-4 rounded-xl border-2 border-blue-500 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-950/50 transition-colors"
-            >
-              <span className="font-semibold text-blue-700 dark:text-blue-400">Start fresh</span>
-              <span className="text-sm text-blue-500 dark:text-blue-500">Design your wiki schema from scratch or use a preset.</span>
-            </button>
-
-            <button
-              onClick={handleImportFile}
-              disabled={importLoading}
-              className="w-full flex flex-col items-start gap-1 px-5 py-4 rounded-xl border-2 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <span className="font-semibold text-gray-700 dark:text-gray-300">
-                {importLoading ? 'Importing…' : 'Import from backup'}
-              </span>
-              <span className="text-sm text-gray-400">Restore or start from a Faragopedia export file (.zip).</span>
-            </button>
-          </div>
-
-          {importError && (
-            <p className="mt-4 text-sm text-red-600 dark:text-red-400">{importError}</p>
-          )}
+      <WizardShell step={0} reconfigure={reconfigureMode} onCancel={onCancel}>
+        <h1 className="text-2xl font-semibold tracking-tight">Get started</h1>
+        <p className="text-sm text-fg-muted mt-1 mb-6">Set up a new wiki, or restore one from a backup.</p>
+        <div className="space-y-2">
+          <button
+            onClick={() => setStep(1)}
+            className="focus-ring w-full flex items-start gap-3 p-4 rounded-surface border border-accent bg-accent-soft hover:bg-accent-soft/70 text-left transition-colors"
+          >
+            <span className="w-9 h-9 shrink-0 rounded-control bg-accent text-white flex items-center justify-center" aria-hidden="true"><Sparkles className="w-4 h-4" /></span>
+            <span>
+              <span className="block text-sm font-semibold text-accent-fg">Start fresh</span>
+              <span className="block text-sm text-fg-muted mt-0.5">Describe your organisation and the AI suggests the sections, or use a preset.</span>
+            </span>
+          </button>
+          <button
+            onClick={handleImportFile}
+            disabled={importLoading}
+            className="focus-ring w-full flex items-start gap-3 p-4 rounded-surface border border-line bg-surface hover:bg-surface-muted text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <span className="w-9 h-9 shrink-0 rounded-control bg-surface-muted text-fg-muted flex items-center justify-center" aria-hidden="true">
+              {importLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-fg">{importLoading ? 'Importing…' : 'Import from backup'}</span>
+              <span className="block text-sm text-fg-muted mt-0.5">Restore from a Faragopedia export (.zip).</span>
+            </span>
+          </button>
         </div>
-      </div>
+        {importError && <p className="mt-4 text-sm text-danger-fg" role="alert">{importError}</p>}
+      </WizardShell>
     );
   }
 
-  // ── Step 1: Identity ──────────────────────────────────────────────────────
+  // ── Step 1: Organisation ─────────────────────────────────────────────────
 
   if (step === 1) {
+    const canGenerate = !!(wikiName.trim() && orgName.trim() && orgDescription.trim()) && !llmLoading;
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-8">
-        <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 w-full max-w-lg p-8 relative">
-          {onCancel && (
-            <button
-              onClick={onCancel}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-              aria-label="Cancel setup"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">{reconfigureMode ? 'Reconfigure Wiki' : 'Welcome — Set up your wiki'}</h1>
-          <p className="text-gray-500 dark:text-gray-400 mb-6 text-sm">Tell us about your organisation. We'll generate a schema tailored to what you track.</p>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Wiki name</label>
-              <input className="w-full border dark:border-gray-700 rounded-lg px-3 py-2 dark:bg-gray-800 dark:text-white" placeholder="e.g. Acme Wiki" value={wikiName} onChange={e => setWikiName(e.target.value)} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Organisation name</label>
-              <input className="w-full border dark:border-gray-700 rounded-lg px-3 py-2 dark:bg-gray-800 dark:text-white" placeholder="e.g. Acme Corp" value={orgName} onChange={e => setOrgName(e.target.value)} />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">What does your organisation do?</label>
-              <textarea className="w-full border dark:border-gray-700 rounded-lg px-3 py-2 resize-none dark:bg-gray-800 dark:text-white" rows={4} placeholder="Describe your organisation and what kind of information you track..." value={orgDescription} onChange={e => setOrgDescription(e.target.value)} />
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            {reconfigureMode && onCancel && (
-              <button
-                onClick={onCancel}
-                className="mt-6 flex-1 border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 rounded-lg py-2.5 font-medium hover:bg-gray-50 dark:hover:bg-gray-800"
-              >
-                Cancel
-              </button>
-            )}
-            <button
-              onClick={handleGenerateSchema}
-              disabled={!wikiName.trim() || !orgName.trim() || !orgDescription.trim() || llmLoading}
-              className={`mt-6 ${reconfigureMode ? 'flex-1' : 'w-full'} bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center justify-center gap-2`}
-            >
-              {llmLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating schema...</> : 'Generate Schema →'}
-            </button>
-          </div>
+      <WizardShell step={1} reconfigure={reconfigureMode} onCancel={onCancel}>
+        <h1 className="text-2xl font-semibold tracking-tight">{reconfigureMode ? 'Reconfigure your wiki' : 'Tell us about your organisation'}</h1>
+        <p className="text-sm text-fg-muted mt-1 mb-6">The AI uses this to suggest sections and fields for what you track.</p>
+        <div className="rounded-surface border border-line bg-surface p-5 space-y-4">
+          <Field label="Wiki name" htmlFor="sw-wiki">
+            <Input id="sw-wiki" placeholder="e.g. Acme Wiki" value={wikiName} onChange={e => setWikiName(e.target.value)} className="h-9" />
+          </Field>
+          <Field label="Organisation name" htmlFor="sw-org">
+            <Input id="sw-org" placeholder="e.g. Acme Corp" value={orgName} onChange={e => setOrgName(e.target.value)} className="h-9" />
+          </Field>
+          <Field label="What does your organisation do?" hint="A few sentences on your work and the information you keep track of." htmlFor="sw-desc">
+            <Textarea id="sw-desc" rows={4} placeholder="Describe your organisation…" value={orgDescription} onChange={e => setOrgDescription(e.target.value)} />
+          </Field>
         </div>
-      </div>
+        <div className="flex justify-end gap-2 mt-5">
+          {reconfigureMode && onCancel && <Button variant="ghost" size="lg" onClick={onCancel}>Cancel</Button>}
+          <Button variant="primary" size="lg" disabled={!canGenerate} loading={llmLoading} onClick={handleGenerateSchema}>
+            {llmLoading ? 'Suggesting sections…' : <>Suggest sections <ArrowRight className="w-4 h-4" aria-hidden="true" /></>}
+          </Button>
+        </div>
+      </WizardShell>
     );
   }
 
-  // ── Step 2: Schema Review ──────────────────────────────────────────────────
+  // ── Step 2: Sections review ──────────────────────────────────────────────
 
   if (step === 2) {
     const matchedFolders = new Set(entityTypes.map(et => et.folder_name));
 
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-8 relative">
-        {onCancel && (
-          <button
-            onClick={onCancel}
-            className="absolute top-6 right-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-            aria-label="Cancel setup"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-1">Review your schema</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">Edit entity types, fields, and sections. Add or remove types as needed.</p>
+      <WizardShell step={2} reconfigure={reconfigureMode} onCancel={onCancel} wide>
+        <h1 className="text-2xl font-semibold tracking-tight">Review your sections</h1>
+        <p className="text-sm text-fg-muted mt-1 mb-6">Each section is a folder of pages, like Clients or Photographers. Edit names, fields and headings, or add and remove sections.</p>
 
-          {llmFailed && (
-            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-900/30 rounded-lg p-4 mb-6">
-              <p className="text-sm text-yellow-800 dark:text-yellow-400 mb-3">LLM unavailable — choose a preset to get started:</p>
-              <div className="flex flex-wrap gap-2">
-                {Object.keys(PRESETS).map(k => (
-                  <button key={k} onClick={() => setEntityTypes(PRESETS[k])} className="px-3 py-1.5 rounded-lg border border-yellow-300 dark:border-yellow-700 text-sm text-yellow-800 dark:text-yellow-400 hover:bg-yellow-100 dark:hover:bg-yellow-900/30">{k}</button>
-                ))}
-              </div>
+        {llmFailed && (
+          <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/40 rounded-surface p-4 mb-6">
+            <p className="text-sm text-amber-900 dark:text-amber-300 mb-3">The AI isn't available right now. Start from a preset instead:</p>
+            <div className="flex flex-wrap gap-2">
+              {Object.keys(PRESETS).map(k => (
+                <Button key={k} size="sm" variant="secondary" onClick={() => setEntityTypes(PRESETS[k])}>{k}</Button>
+              ))}
             </div>
-          )}
+          </div>
+        )}
 
-          <div className={reconfigureMode ? 'flex gap-6' : ''}>
-            <div className={reconfigureMode ? 'flex-1' : ''}>
-              {reconfigureMode && <div className="text-xs text-gray-500 uppercase tracking-wide mb-3">New Schema</div>}
+        <div className={reconfigureMode ? 'flex flex-col lg:flex-row gap-6' : ''}>
+          <div className={reconfigureMode ? 'flex-1 min-w-0' : ''}>
+            {reconfigureMode && <h2 className="text-sm font-semibold mb-2">New sections</h2>}
+            <div className="space-y-3">
               {entityTypes.map((et, i) => {
                 const badge = reconfigureMode
                   ? existingFolders.includes(et.folder_name) ? 'matches existing' : 'new'
@@ -519,33 +533,39 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
                   />
                 );
               })}
-              <button
-                onClick={() => setEntityTypes([...entityTypes, blankEntityType()])}
-                className="w-full border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl py-4 text-gray-400 dark:text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 hover:border-gray-400 dark:hover:border-gray-600 flex items-center justify-center gap-2"
-              >
-                <Plus className="w-4 h-4" /> Add entity type
-              </button>
             </div>
+            <button
+              onClick={() => setEntityTypes([...entityTypes, blankEntityType()])}
+              className="focus-ring w-full mt-3 h-12 border border-dashed border-line rounded-surface text-sm font-medium text-fg-muted hover:text-fg hover:border-fg-subtle hover:bg-surface flex items-center justify-center gap-2 transition-colors"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" /> Add section
+            </button>
+          </div>
 
-            {reconfigureMode && (
-              <div className="w-56 flex-shrink-0">
-                <div className="text-xs text-gray-500 uppercase tracking-wide mb-3">Existing Folders</div>
+          {reconfigureMode && (
+            <aside className="lg:w-64 shrink-0">
+              <h2 className="text-sm font-semibold mb-1">Existing folders</h2>
+              <p className="text-xs text-fg-muted mb-2">Folders not in the new list need a decision.</p>
+              <div className="space-y-2">
                 {existingFolders.map(folder => {
                   const matched = matchedFolders.has(folder);
+                  const action = folderActions[folder];
                   return (
-                    <div key={folder} className={`border rounded-lg p-3 mb-2 ${matched ? 'border-green-200 dark:border-green-900/30 bg-green-50 dark:bg-green-900/10' : 'border-red-200 dark:border-red-900/30 bg-red-50 dark:bg-red-900/10'}`}>
-                      <div className="font-mono text-sm mb-1 text-gray-900 dark:text-gray-100">{folder}</div>
+                    <div key={folder} className={`rounded-control border p-3 ${matched ? 'border-green-200 dark:border-green-900/40 bg-green-50 dark:bg-green-900/10' : 'border-line bg-surface'}`}>
+                      <div className="font-mono text-sm text-fg">{folder}/</div>
                       {matched ? (
-                        <div className="text-xs text-green-600 dark:text-green-400">→ kept (matched)</div>
+                        <div className="text-xs text-green-700 dark:text-green-400 mt-0.5">Kept: matches a new section</div>
                       ) : (
-                        <div className="flex gap-1 mt-1">
+                        <div className="grid grid-cols-2 gap-1 mt-2" role="radiogroup" aria-label={`What to do with ${folder}`}>
                           <button
+                            role="radio" aria-checked={action === 'keep'}
                             onClick={() => setFolderActions(a => ({ ...a, [folder]: 'keep' }))}
-                            className={`flex-1 text-xs py-1 rounded ${folderActions[folder] === 'keep' ? 'bg-green-600 text-white' : 'border border-green-400 dark:border-green-700 text-green-700 dark:text-green-400'}`}
+                            className={`focus-ring h-7 text-xs font-medium rounded-control border transition-colors ${action === 'keep' ? 'bg-green-600 border-green-600 text-white' : 'border-line text-fg-muted hover:text-fg hover:bg-surface-muted'}`}
                           >Keep</button>
                           <button
+                            role="radio" aria-checked={action === 'delete'}
                             onClick={() => setFolderActions(a => ({ ...a, [folder]: 'delete' }))}
-                            className={`flex-1 text-xs py-1 rounded ${folderActions[folder] === 'delete' ? 'bg-red-600 text-white' : 'border border-red-400 dark:border-red-700 text-red-700 dark:text-red-400'}`}
+                            className={`focus-ring h-7 text-xs font-medium rounded-control border transition-colors ${action === 'delete' ? 'bg-red-600 border-red-600 text-white' : 'border-line text-fg-muted hover:text-fg hover:bg-surface-muted'}`}
                           >Delete</button>
                         </div>
                       )}
@@ -553,68 +573,68 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
                   );
                 })}
               </div>
-            )}
-          </div>
-
-          <div className="flex justify-between mt-6">
-            <button onClick={() => setStep(1)} className="px-4 py-2 border dark:border-gray-700 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800">← Back</button>
-            <button
-              onClick={() => setStep(3)}
-              disabled={entityTypes.length === 0}
-              className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
-            >
-              Review & Launch →
-            </button>
-          </div>
+            </aside>
+          )}
         </div>
-      </div>
+
+        <div className="flex justify-between gap-2 mt-6">
+          <Button variant="ghost" size="lg" onClick={() => setStep(1)} icon={<ArrowLeft className="w-4 h-4" />}>Back</Button>
+          <Button variant="primary" size="lg" disabled={entityTypes.length === 0} onClick={() => setStep(3)}>
+            Review and launch <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Button>
+        </div>
+      </WizardShell>
     );
   }
 
-  // ── Step 3: Confirm ────────────────────────────────────────────────────────
+  // ── Step 3: Launch ───────────────────────────────────────────────────────
 
   const toDelete = Object.entries(folderActions).filter(([, a]) => a === 'delete').map(([f]) => f);
   const toKeep = existingFolders.filter(f => folderActions[f] === 'keep' && !entityTypes.find(et => et.folder_name === f));
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-8">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 w-full max-w-lg p-8 relative">
-        {onCancel && (
-          <button
-            onClick={onCancel}
-            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
-            aria-label="Cancel setup"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">Ready to launch</h1>
-        <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">Review what will be created, then click Launch Wiki.</p>
+    <WizardShell step={3} reconfigure={reconfigureMode} onCancel={onCancel}>
+      <h1 className="text-2xl font-semibold tracking-tight">Ready to launch</h1>
+      <p className="text-sm text-fg-muted mt-1 mb-6">Check what will be created, then launch the wiki.</p>
 
-        <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 font-mono text-sm space-y-1 mb-4">
-          <div className="font-bold text-gray-700 dark:text-gray-300 mb-2">{wikiName}</div>
-          <div className="text-gray-500 dark:text-gray-400">wiki/</div>
+      <div className="rounded-surface border border-line bg-surface overflow-hidden">
+        <div className="px-4 py-3 border-b border-line">
+          <p className="text-sm font-semibold text-fg">{wikiName}</p>
+          <p className="text-xs text-fg-muted">{entityTypes.length} section{entityTypes.length !== 1 ? 's' : ''}</p>
+        </div>
+        <ul className="divide-y divide-line text-sm">
           {entityTypes.map(et => (
-            <div key={et.folder_name} className="text-green-700 dark:text-green-400 pl-2">+ {et.folder_name}/ <span className="text-gray-400 dark:text-gray-500">({et.fields.length} fields)</span></div>
+            <li key={et.folder_name} className="px-4 py-2 flex items-center gap-2">
+              <Badge tone="success">Add</Badge>
+              <span className="text-fg truncate">{et.display_name || et.folder_name}</span>
+              <span className="ml-auto text-xs text-fg-subtle tabular-nums shrink-0">{et.fields.length} fields</span>
+            </li>
           ))}
-          {toKeep.map(f => <div key={f} className="text-blue-600 dark:text-blue-400 pl-2">~ {f}/ <span className="text-gray-400 dark:text-gray-500">(kept)</span></div>)}
-          {toDelete.map(f => <div key={f} className="text-red-500 dark:text-red-400 pl-2">- {f}/ <span className="text-gray-400 dark:text-gray-500">(deleted)</span></div>)}
-        </div>
-
-        {error && <div className="bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-lg p-3 text-red-700 dark:text-red-400 text-sm mb-4">{error}</div>}
-
-        <div className="flex gap-3">
-          <button onClick={() => setStep(2)} className="px-4 py-2 border dark:border-gray-700 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800">← Back</button>
-          <button
-            onClick={handleLaunch}
-            disabled={launching}
-            className="flex-1 bg-blue-600 text-white rounded-lg py-2.5 font-medium hover:bg-blue-700 disabled:bg-gray-300 flex items-center justify-center gap-2"
-          >
-            {launching ? <><Loader2 className="w-4 h-4 animate-spin" /> Launching...</> : 'Launch Wiki'}
-          </button>
-        </div>
+          {toKeep.map(f => (
+            <li key={f} className="px-4 py-2 flex items-center gap-2">
+              <Badge tone="accent">Keep</Badge><span className="font-mono text-fg truncate">{f}/</span>
+            </li>
+          ))}
+          {toDelete.map(f => (
+            <li key={f} className="px-4 py-2 flex items-center gap-2">
+              <Badge tone="danger">Delete</Badge><span className="font-mono text-fg truncate">{f}/</span>
+            </li>
+          ))}
+        </ul>
       </div>
-    </div>
+
+      {toDelete.length > 0 && (
+        <p className="mt-3 text-sm text-danger-fg">{toDelete.length} folder{toDelete.length !== 1 ? 's' : ''} and their pages will be deleted.</p>
+      )}
+      {error && <div className="mt-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-control p-3 text-red-700 dark:text-red-400 text-sm" role="alert">{error}</div>}
+
+      <div className="flex justify-between gap-2 mt-6">
+        <Button variant="ghost" size="lg" onClick={() => setStep(2)} icon={<ArrowLeft className="w-4 h-4" />}>Back</Button>
+        <Button variant="primary" size="lg" loading={launching} onClick={handleLaunch} icon={<Rocket className="w-4 h-4" />}>
+          {launching ? 'Launching…' : 'Launch wiki'}
+        </Button>
+      </div>
+    </WizardShell>
   );
 };
 

@@ -4,6 +4,6 @@ export { Fab } from './Fab';
 export { ActionMenu, ActionMenuItem } from './ActionMenu';
 export { Dialog, Field } from './Dialog';
 export { Badge, type BadgeTone } from './Badge';
-export { Input, Select, Checkbox } from './Input';
+export { Input, Textarea, Select, Checkbox } from './Input';
 export { Tooltip } from './Tooltip';
 export { cn } from './cn';

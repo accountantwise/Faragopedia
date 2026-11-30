@@ -11,6 +11,11 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
 );
 Input.displayName = 'Input';
 
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  ({ className, ...rest }, ref) => <textarea ref={ref} className={cn(field, 'h-auto py-2 resize-none leading-relaxed', className)} {...rest} />,
+);
+Textarea.displayName = 'Textarea';
+
 export const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
   ({ className, children, ...rest }, ref) => (
     <select ref={ref} className={cn(field, 'pr-8', className)} {...rest}>{children}</select>
