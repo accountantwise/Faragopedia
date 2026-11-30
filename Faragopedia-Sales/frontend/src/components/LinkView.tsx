@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallba
 import { Loader2, Network, X, FileText, Search } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { IconButton } from './ui';
 import { API_BASE } from '../config';
 import '../wiki-doc.css';
 
@@ -329,7 +330,7 @@ const LinkView: React.FC = () => {
   if (loading) {
     return (
       <div className="h-full w-full flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+        <Loader2 className="w-6 h-6 animate-spin text-fg-subtle" aria-label="Loading" />
       </div>
     );
   }
@@ -337,9 +338,9 @@ const LinkView: React.FC = () => {
   if (error) {
     return (
       <div className="h-full w-full overflow-y-auto">
-        <div className="p-8 md:p-12 max-w-4xl mx-auto">
-          <h1 className="text-4xl font-extrabold text-gray-900 dark:text-gray-100 mb-6 tracking-tight">Link View</h1>
-          <div className="p-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-xl text-red-700 dark:text-red-400 text-sm">
+        <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-4xl mx-auto">
+          <h1 className="text-2xl font-semibold text-fg tracking-tight mb-4">Link view</h1>
+          <div className="p-3 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-surface text-red-700 dark:text-red-400 text-sm" role="alert">
             {error}
           </div>
         </div>
@@ -360,16 +361,16 @@ const LinkView: React.FC = () => {
       <style>{`@keyframes linkview-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }`}</style>
       <div className="flex-1 flex overflow-hidden">
         <div className="flex-1 min-w-0 h-full overflow-y-auto">
-          <div className="p-8 md:p-12 pb-16">
-            <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+          <div className="px-4 py-5 sm:px-8 sm:py-8 pb-16">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
               <div className="min-w-0">
-                <h1 className="text-4xl font-extrabold text-gray-900 dark:text-gray-100 mb-3 tracking-tight">Link View</h1>
-                <p className="text-xl text-gray-500 dark:text-gray-400 leading-relaxed">
+                <h1 className="text-2xl font-semibold text-fg tracking-tight">Link view</h1>
+                <p className="text-sm text-fg-muted mt-1 max-w-2xl">
                   Every page and its wikilinks in one map. Hover a page to see its connections; click to focus and read it.
                 </p>
               </div>
-              <div className="relative w-full sm:w-72 shrink-0 sm:mt-2" onClick={(e) => e.stopPropagation()}>
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <div className="relative w-full sm:w-72 shrink-0" onClick={(e) => e.stopPropagation()}>
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-subtle pointer-events-none" aria-hidden="true" />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -382,7 +383,8 @@ const LinkView: React.FC = () => {
                     }
                   }}
                   placeholder="Search page contents…"
-                  className="w-full pl-9 pr-9 py-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-sm text-gray-900 dark:text-gray-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400 dark:placeholder:text-gray-500 transition-all"
+                  aria-label="Search page contents"
+                  className="focus-ring w-full h-9 pl-8 pr-9 bg-surface border border-line text-sm text-fg rounded-control focus-visible:border-accent placeholder:text-fg-subtle transition-colors"
                 />
                 {query && (
                   <button
@@ -391,7 +393,7 @@ const LinkView: React.FC = () => {
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                    className="focus-ring absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-control text-fg-subtle hover:text-fg hover:bg-surface-muted"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -400,15 +402,15 @@ const LinkView: React.FC = () => {
             </div>
 
             {graph && graph.nodes.length === 0 && (
-              <div className="p-8 text-center text-gray-400 dark:text-gray-600 border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl">
-                <Network className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                <p>No pages yet — ingest some sources and the link map will build itself.</p>
+              <div className="px-4 py-10 text-center text-sm text-fg-muted border border-dashed border-line rounded-surface">
+                <Network className="w-6 h-6 mx-auto mb-2 text-fg-subtle" aria-hidden="true" />
+                <p>No pages yet. Ingest some sources and the link map builds itself.</p>
               </div>
             )}
 
             {graph && graph.nodes.length > 0 && isFiltering && visibleNodes.length === 0 && (
-              <div className="p-8 text-center text-gray-400 dark:text-gray-600 border border-dashed border-gray-300 dark:border-gray-700 rounded-2xl">
-                <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
+              <div className="px-4 py-10 text-center text-sm text-fg-muted border border-dashed border-line rounded-surface">
+                <Search className="w-6 h-6 mx-auto mb-2 text-fg-subtle" aria-hidden="true" />
                 <p>No pages match “{query.trim()}”.</p>
               </div>
             )}
@@ -421,18 +423,19 @@ const LinkView: React.FC = () => {
                 return (
                   <section
                     key={group.id}
-                    className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5"
+                    className="rounded-surface border border-line bg-surface p-4"
                   >
                     <div className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 transition-opacity duration-200 ${dimChrome ? 'opacity-30' : 'opacity-100'}`}>
                       <span className="flex items-center gap-2">
                         <span className={`w-2 h-2 rounded-full ${palette.dot}`} />
-                        <span className={`text-xs font-bold uppercase tracking-widest ${palette.title}`}>{group.name}</span>
+                        <span className={`text-sm font-semibold ${palette.title}`}>{group.name}</span>
+                        <span className="text-xs text-fg-subtle tabular-nums">{groupNodes.length}</span>
                       </span>
                       {group.description && (
-                        <span className="text-xs text-gray-500 dark:text-gray-400">{group.description}</span>
+                        <span className="text-xs text-fg-muted">{group.description}</span>
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-2 mt-4">
+                    <div className="flex flex-wrap gap-2 mt-3">
                       {groupNodes.map(node => {
                         const isActive = node.id === activeId;
                         const isFocused = node.id === focusId;
@@ -501,56 +504,46 @@ const LinkView: React.FC = () => {
             borderLeftWidth: focusId ? 1 : 0,
             transition: 'width 300ms ease-in-out, visibility 300ms',
           }}
-          className="shrink-0 h-full overflow-hidden bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800"
+          className="shrink-0 h-full overflow-hidden bg-surface border-l border-line"
         >
           <div className="h-full flex flex-col" style={{ width: PANEL_WIDTH }}>
-            <div className="shrink-0 px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex items-start justify-between gap-3">
+            <div className="shrink-0 px-5 h-16 border-b border-line flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   {focusedNode && (
                     <span className={`w-2 h-2 rounded-full shrink-0 ${paletteFor(focusedNode.group).dot}`} />
                   )}
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 truncate">
+                  <h2 className="text-base font-semibold text-fg truncate">
                     {focusedNode?.title ?? ''}
                   </h2>
                 </div>
-                <p className="text-xs text-gray-400 dark:text-gray-500 font-mono truncate mt-0.5">{focusId}</p>
+                <p className="text-xs text-fg-subtle truncate mt-0.5">{focusId}</p>
               </div>
-              <button
-                onClick={reset}
-                title="Close"
-                aria-label="Close reading panel"
-                className="p-2 -mr-2 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <IconButton label="Close reading panel" tooltipSide="left" onClick={reset} icon={<X className="w-4 h-4" />} />
             </div>
-            <div ref={panelBodyRef} className="flex-1 overflow-y-auto px-6 py-5">
+            <div ref={panelBodyRef} className="flex-1 overflow-y-auto px-5 py-5">
               {pageLoading && (
-                <div className="flex items-center gap-2 text-sm text-gray-400">
+                <div className="flex items-center gap-2 text-sm text-fg-muted" role="status">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Loading page…</span>
                 </div>
               )}
               {pageError && (
-                <div className="p-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-xl text-red-700 dark:text-red-400 text-sm">
+                <div className="p-3 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-surface text-red-700 dark:text-red-400 text-sm" role="alert">
                   {pageError}
                 </div>
               )}
               {!pageLoading && !pageError && parsed && (
                 <>
                   {parsed.fields.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mb-6">
+                    <dl className="grid grid-cols-[minmax(5rem,auto)_1fr] gap-x-4 gap-y-1 mb-6 px-3 py-2.5 rounded-surface border border-line bg-surface-muted/60 text-sm">
                       {parsed.fields.map(([key, value]) => (
-                        <span
-                          key={key}
-                          className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300"
-                        >
-                          <span className="text-gray-400 dark:text-gray-500 mr-1.5 text-[10px] uppercase tracking-wider">{key}</span>
-                          {value.replace(/\[\[|\]\]/g, '')}
-                        </span>
+                        <React.Fragment key={key}>
+                          <dt className="text-fg-muted truncate">{(k => k.charAt(0).toUpperCase() + k.slice(1))(key.replace(/_/g, ' '))}</dt>
+                          <dd className="text-fg min-w-0 break-words">{value.replace(/\[\[|\]\]/g, '')}</dd>
+                        </React.Fragment>
                       ))}
-                    </div>
+                    </dl>
                   )}
                   <div className="wiki-doc prose prose-sm prose-slate dark:prose-invert max-w-none break-words">
                     <ReactMarkdown
@@ -613,8 +606,8 @@ const LinkView: React.FC = () => {
               )}
             </div>
             {focusedNode && (
-              <div className="shrink-0 px-6 py-3 border-t border-gray-200 dark:border-gray-800 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <FileText className="w-3.5 h-3.5" />
+              <div className="shrink-0 px-5 py-2.5 border-t border-line flex items-center gap-2 text-xs text-fg-muted">
+                <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
                   {(neighbors.get(focusedNode.id)?.size ?? 0)} {(neighbors.get(focusedNode.id)?.size ?? 0) === 1 ? 'connection' : 'connections'}
                 </span>
@@ -624,13 +617,13 @@ const LinkView: React.FC = () => {
         </aside>
       </div>
 
-      <div className="shrink-0 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-6 py-2.5 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+      <div className="shrink-0 border-t border-line bg-surface px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-fg-muted tabular-nums">
         <span>
-          <span className="font-semibold text-gray-700 dark:text-gray-300">
-            {isFiltering ? `${visibleNodes.length} of ${graph?.nodes.length ?? 0}` : graph?.nodes.length ?? 0} nodes
+          <span className="font-medium text-fg">
+            {isFiltering ? `${visibleNodes.length} of ${graph?.nodes.length ?? 0}` : graph?.nodes.length ?? 0} pages
           </span>
           {' · '}
-          <span className="font-semibold text-gray-700 dark:text-gray-300">
+          <span className="font-medium text-fg">
             {isFiltering ? `${visibleEdges.length} of ${graph?.edges.length ?? 0}` : graph?.edges.length ?? 0} connections
           </span>
           {activeNode && (
@@ -639,7 +632,7 @@ const LinkView: React.FC = () => {
             </span>
           )}
         </span>
-        <span>Esc or click the background to reset</span>
+        <span className="hidden sm:inline">Esc or click the background to reset</span>
       </div>
     </div>
   );

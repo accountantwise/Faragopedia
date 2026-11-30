@@ -1,3 +1,4 @@
+import { Button } from './ui';
 import React, { useState, useRef } from 'react';
 import { Activity, Loader2, AlertCircle, AlertTriangle, Lightbulb, CheckSquare, Square, Wrench, CheckCircle2 } from 'lucide-react';
 import { API_BASE } from '../config';
@@ -120,46 +121,38 @@ const LintView: React.FC = () => {
 
   return (
     <div className="h-full w-full overflow-y-auto">
-      <div className="p-8 md:p-12 max-w-4xl mx-auto pb-24">
-        <h1 className="text-4xl font-extrabold text-gray-900 dark:text-gray-100 mb-6 tracking-tight">Wiki Lint</h1>
-        <p className="text-xl text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">
-          Deep AI analysis — orphan pages, contradictions, missing entities, and data gaps.
-        </p>
-
-        <button
-          onClick={runLint}
-          disabled={loading}
-          className="flex items-center px-6 py-3 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50 mb-8 shadow-sm"
-        >
-          {loading
-            ? <Loader2 className="w-5 h-5 animate-spin mr-2" />
-            : <Activity className="w-5 h-5 mr-2" />
-          }
-          Lint
-        </button>
+      <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-3xl mx-auto pb-24">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold text-fg tracking-tight">Wiki lint</h1>
+            <p className="text-sm text-fg-muted mt-1 max-w-xl">
+              AI review of the whole wiki: orphan pages, contradictions, missing entities and data gaps.
+            </p>
+          </div>
+          <Button variant="primary" loading={loading} onClick={runLint} icon={<Activity className="w-4 h-4" />}>
+            {loading ? 'Running…' : 'Run lint'}
+          </Button>
+        </div>
 
         {loading && (
-          <div className="mt-4 space-y-1">
-            <div className="flex items-center gap-2 text-sm text-blue-500 dark:text-blue-400">
-              <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
-              <span>This takes 20–40 seconds — reading all pages and running AI analysis</span>
-            </div>
+          <div className="space-y-1" role="status">
+            <p className="text-sm text-fg-muted">This takes 20–40 seconds while it reads every page.</p>
             <div className="space-y-3 max-w-xl animate-pulse mt-4">
-              <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded-full w-3/4"></div>
-              <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded-full w-full"></div>
-              <div className="h-4 bg-gray-200 dark:bg-gray-800 rounded-full w-5/6"></div>
+              <div className="h-3.5 bg-surface-muted rounded-full w-3/4"></div>
+              <div className="h-3.5 bg-surface-muted rounded-full w-full"></div>
+              <div className="h-3.5 bg-surface-muted rounded-full w-5/6"></div>
             </div>
           </div>
         )}
 
         {error && (
-          <div className="p-4 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-xl text-red-700 dark:text-red-400 text-sm mb-4">
+          <div className="p-3 bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-900/30 rounded-surface text-red-700 dark:text-red-400 text-sm mb-4" role="alert">
             {error}
           </div>
         )}
 
         {fixReport && (
-          <div className="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-xl mb-6">
+          <div className="p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-surface mb-6">
             <div className="flex items-center gap-2 mb-2">
               <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
               <p className="text-green-800 dark:text-green-300 font-semibold">{fixReport.summary}</p>
@@ -193,20 +186,18 @@ const LintView: React.FC = () => {
 
         {report && (
           <div className="space-y-6">
-            <div className="flex items-center gap-3 p-4 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-xl">
+            <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-surface">
               <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
-              <p className="text-green-800 dark:text-green-300 font-semibold">{report.summary}</p>
+              <p className="text-sm text-green-800 dark:text-green-300 font-medium">{report.summary}</p>
             </div>
-            <div className="flex items-center justify-between">
-              {report.findings.length > 0 && (
-                <button
-                  onClick={allSelected ? deselectAll : selectAll}
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
-                >
+            {report.findings.length > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-fg-muted tabular-nums">{report.findings.length} finding{report.findings.length === 1 ? '' : 's'} · {selected.size} selected</span>
+                <Button size="sm" variant="ghost" onClick={allSelected ? deselectAll : selectAll}>
                   {allSelected ? 'Deselect all' : 'Select all'}
-                </button>
-              )}
-            </div>
+                </Button>
+              </div>
+            )}
 
             {(['error', 'warning', 'suggestion'] as const).map(severity => {
               const findings = report.findings
@@ -216,9 +207,10 @@ const LintView: React.FC = () => {
               const config = SEVERITY_CONFIG[severity];
               return (
                 <div key={severity}>
-                  <h3 className="flex items-center space-x-2 text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-3">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-fg mb-2">
                     {config.icon}
-                    <span>{config.label} ({findings.length})</span>
+                    <span>{config.label}</span>
+                    <span className="text-xs font-normal text-fg-subtle tabular-nums">{findings.length}</span>
                   </h3>
                   <ul className="space-y-2">
                     {findings.map(({ finding, index }) => {
@@ -227,8 +219,12 @@ const LintView: React.FC = () => {
                       return (
                         <li
                           key={index}
-                          className={`p-4 rounded-xl border ${config.cardClass} cursor-pointer`}
+                          className={`p-3 rounded-surface border ${config.cardClass} cursor-pointer`}
                           onClick={() => toggleSelected(index)}
+                          role="checkbox"
+                          aria-checked={isChecked}
+                          tabIndex={0}
+                          onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleSelected(index); } }}
                         >
                           <div className="flex items-start gap-3">
                             <div className="mt-0.5 flex-shrink-0">
@@ -261,27 +257,17 @@ const LintView: React.FC = () => {
             })}
 
             {report.findings.length === 0 && (
-              <p className="text-green-600 dark:text-green-400 font-medium">Wiki is clean — no issues found.</p>
+              <p className="text-sm text-green-700 dark:text-green-400 font-medium">The wiki is clean: no issues found.</p>
             )}
 
             {selected.size > 0 && (
               <div className="sticky bottom-4 flex flex-col gap-2">
-                <button
-                  onClick={applySelected}
-                  disabled={applying}
-                  className="flex items-center px-6 py-3 bg-green-600 text-white rounded-xl font-semibold hover:bg-green-700 transition-colors disabled:opacity-50 shadow-lg"
-                >
-                  {applying
-                    ? <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    : <Wrench className="w-5 h-5 mr-2" />
-                  }
+                <Button size="lg" variant="success" loading={applying} onClick={applySelected}
+                  icon={<Wrench className="w-4 h-4" />} className="self-start shadow-lg">
                   {applying ? 'Applying fixes…' : `Apply ${selected.size} selected`}
-                </button>
+                </Button>
                 {applying && (
-                  <div className="flex items-center gap-2 text-sm text-blue-500 dark:text-blue-400 px-1">
-                    <Loader2 className="w-4 h-4 animate-spin flex-shrink-0" />
-                    <span>Writing changes to wiki — a snapshot is being created first</span>
-                  </div>
+                  <p className="text-sm text-fg-muted px-1" role="status">Saving a snapshot first, then writing the changes.</p>
                 )}
               </div>
             )}
