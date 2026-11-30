@@ -307,12 +307,12 @@ const App: React.FC = () => {
         return <SourcesView key={activeWorkspaceId} sourcesMetadata={sourcesMetadata} />;
       case 'Chat':
         return (
-          <div className="p-12 max-w-4xl mx-auto h-full flex flex-col">
-            <h1 className="text-4xl font-extrabold text-gray-900 dark:text-gray-100 mb-6 tracking-tight">AI Assistant</h1>
-            <p className="text-xl text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">
-              Ask questions about your data. The AI synthesises answers from wiki pages and cites sources.
+          <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-3xl w-full mx-auto h-full flex flex-col">
+            <h1 className="text-2xl font-semibold text-fg tracking-tight">AI assistant</h1>
+            <p className="text-sm text-fg-muted mt-1 mb-5">
+              Ask questions about your data. Answers are built from your wiki pages and link to the pages they used.
             </p>
-            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 flex-grow flex flex-col overflow-hidden mb-8">
+            <div className="bg-surface rounded-surface border border-line flex-grow flex flex-col overflow-hidden min-h-0">
               <ChatPanel
                 key={activeWorkspaceId}
                 showHeader={false}
