@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { cn } from './cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'touch' | 'md' | 'lg';
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-white hover:bg-accent-hover',
@@ -13,7 +13,9 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
+  xs: 'h-7 px-1.5 gap-1 text-xs', // tight rows, e.g. three buttons in a narrow sidebar
   sm: 'h-7 px-2.5 gap-1.5 text-xs',
+  touch: 'h-9 px-2.5 gap-1.5 text-xs', // sm's width with a thumb-sized height, for phones
   md: 'h-8 px-3 gap-2 text-sm',
   lg: 'h-10 px-4 gap-2 text-sm', // mobile action bars
 };
