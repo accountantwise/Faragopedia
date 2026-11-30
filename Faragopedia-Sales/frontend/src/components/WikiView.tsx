@@ -2007,37 +2007,21 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       {isDesktop && showChat && (
         <div
           onMouseDown={handleChatMouseDown}
-          className="w-1 bg-transparent hover:bg-purple-400 cursor-col-resize transition-colors z-20 flex-shrink-0"
+          className="w-1 bg-transparent hover:bg-blue-400 cursor-col-resize transition-colors z-20 flex-shrink-0"
         />
       )}
 
       {/* Right Sidebar - Chat Panel */}
       {showChat && (
         <div 
-          className={`border-l dark:border-gray-800 bg-white dark:bg-gray-900 flex-col flex-shrink-0 relative ${!isDesktop ? 'fixed inset-0 w-full z-50 flex shadow-2xl animate-in slide-in-from-right duration-300' : 'flex'}`}
+          className={`border-l border-line bg-surface flex-col flex-shrink-0 relative ${!isDesktop ? 'fixed inset-0 w-full z-50 flex' : 'flex'}`}
           style={isDesktop ? { width: chatWidth } : undefined}
         >
-          <ChatPanel onLinkClick={(path) => { setShowChat(false); fetchPageContent(path); }} />
-          
-          {/* Close checkmark for chat */}
-          <button 
-            className="absolute top-4 right-4 text-gray-500 hover:bg-gray-100 rounded-full p-1.5 transition-colors z-50"
-            onClick={() => setShowChat(false)}
-            title="Close Chat"
-          >
-            <X className="w-5 h-5"/>
-          </button>
-          
-          {/* Floating Mobile Toggle Button for Chat -> Page */}
-          {!isDesktop && (
-            <button
-              onClick={() => setShowChat(false)}
-              className="absolute top-1/2 left-0 -translate-y-1/2 p-3 bg-gray-900 border border-l-0 border-gray-700 text-white rounded-r-xl shadow-xl hover:bg-black active:scale-95 transition-all z-50 flex items-center justify-center transform"
-              title="Back to Page"
-            >
-              <FileText className="w-5 h-5" />
-            </button>
-          )}
+          <ChatPanel
+            onLinkClick={(path) => { setShowChat(false); fetchPageContent(path); }}
+            onClose={() => setShowChat(false)}
+            closeStyle={isDesktop ? 'close' : 'back'}
+          />
         </div>
       )}
 
