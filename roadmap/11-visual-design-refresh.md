@@ -7,7 +7,7 @@
 | Dependencies | None for part A. Parts B–D stand alone but should land **before** or **with** 10, because 10's focus rings, icon-button labels and empty states should be built on the new components rather than retrofitted |
 | Repo | `Faragopedia-Sales` |
 | Branches touched | `feature/unread-dots` (part A), then `feature/design-foundations`, then one `feature/restyle-<view>` per view |
-| Review status | **DRAFT** 2026-11-30. Code anchors checked against `main` at `79b36e7`. |
+| Review status | **IN PROGRESS.** Part A shipped 2026-11-30 (PR #58, deployed). Part B: `feature/design-foundations`, ADR 0013. Code anchors checked against `main` at `79b36e7`. |
 
 ## Goal
 
