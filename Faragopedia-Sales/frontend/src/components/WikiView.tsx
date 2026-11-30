@@ -10,6 +10,7 @@ import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
 import { formatPageName } from '../utils/formatPageName';
+import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
 import ErrorToast from './ErrorToast';
 import ConfirmDialog from './ConfirmDialog';
@@ -44,9 +45,25 @@ const HOMEPAGE_DISCLAIMER =
   'documents, so some details may be incomplete, out of date or wrong. Check anything ' +
   'important before relying on it, and report mistakes so they can be fixed.';
 
+/** Fixed-width slot that shows a blue dot for unread pages, so titles line up either way. */
+const UnreadDot: React.FC<{ show: boolean }> = ({ show }) => (
+  <span className="w-2 h-2 shrink-0 flex items-center justify-center" aria-hidden={!show}>
+    {show && (
+      <span
+        role="img"
+        aria-label="Unread"
+        title="Unread"
+        className="block w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400"
+      />
+    )}
+  </span>
+);
+
 interface WikiViewProps {
-  pagesMetadata: Record<string, { read: boolean; read_at: string | null }>;
+  pagesMetadata: PagesMetadata;
   onMarkPageRead: (path: string) => void;
+  /** Marks every unread page read (local state + POST /pages/mark-all-read). */
+  onMarkAllRead: () => void;
   /** Page to open immediately, e.g. when navigating here from a chat link elsewhere. */
   initialPagePath?: string | null;
   /** Called once initialPagePath has been consumed, so the caller can clear it. */
@@ -55,7 +72,7 @@ interface WikiViewProps {
   homeSignal?: number;
 }
 
-const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, initialPagePath, onInitialPageConsumed, homeSignal }) => {
+const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMarkAllRead, initialPagePath, onInitialPageConsumed, homeSignal }) => {
   const [pageTree, setPageTree] = useState<PageTree>({});
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
@@ -97,6 +114,11 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
 
   // Search state
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // "Unread" filter: a flat list of unread pages instead of the tree. Pages opened while
+  // it is on stay listed (snapshot) so the list doesn't jump under the pointer.
+  const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+  const [unreadSnapshot, setUnreadSnapshot] = useState<Set<string>>(new Set());
+  const [showMarkAllConfirm, setShowMarkAllConfirm] = useState(false);
   const [searchIndex, setSearchIndex] = useState<SearchIndex | null>(null);
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [suggestedTags, setSuggestedTags] = useState<string[]>([]);
@@ -1039,6 +1061,43 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
 
   const totalUnreadCount = sectionStats.reduce((sum, s) => sum + s.unread, 0);
 
+  const isUnread = (path: string) => pagesMetadata[path]?.read === false;
+
+  // Rows for the Unread list: pages that are unread now, plus any opened since the filter
+  // was turned on. Only pages still in the tree (deleted pages can linger in metadata).
+  const unreadList: Array<{ path: string; section: string; sectionName: string }> = showUnreadOnly
+    ? Object.entries(pageTree)
+        .flatMap(([section, pages]) =>
+          pages
+            .filter(p => isUnread(p) || unreadSnapshot.has(p))
+            .map(p => ({ path: p, section, sectionName: entityTypes[section]?.name || section })))
+        .sort((a, b) => {
+          const ta = pagesMetadata[a.path]?.changed_at || '';
+          const tb = pagesMetadata[b.path]?.changed_at || '';
+          if (ta !== tb) return ta < tb ? 1 : -1;
+          return formatPageName(a.path).localeCompare(formatPageName(b.path));
+        })
+    : [];
+
+  const openUnreadFilter = () => {
+    const now = new Set(Object.values(pageTree).flat().filter(isUnread));
+    setUnreadSnapshot(now);
+    setShowUnreadOnly(true);
+    setSearchQuery('');
+    setTagFilter([]);
+    if (!isDesktop) setShowMobileList(true);
+  };
+
+  const closeUnreadFilter = () => {
+    setShowUnreadOnly(false);
+    setUnreadSnapshot(new Set());
+  };
+
+  const handleMarkAllRead = () => {
+    setShowMarkAllConfirm(false);
+    onMarkAllRead();
+  };
+
   const highlightMatch = (text: string, query: string): React.ReactNode => {
     if (!query.trim()) return text;
     const idx = text.toLowerCase().indexOf(query.toLowerCase());
@@ -1248,8 +1307,11 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
                       className="flex-1 text-left py-3 min-w-0 pr-2"
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-bold text-gray-900 dark:text-gray-100 leading-tight truncate mr-2">
-                          {highlightMatch(entry.title, searchQuery)}
+                        <span className="flex items-center gap-2 min-w-0 mr-2">
+                          <UnreadDot show={isUnread(entry.path) && selectedPage !== entry.path} />
+                          <span className="text-sm font-bold text-gray-900 dark:text-gray-100 leading-tight truncate">
+                            {highlightMatch(entry.title, searchQuery)}
+                          </span>
                         </span>
                         <span className="text-[10px] bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider shrink-0">{entry.entity_type}</span>
                       </div>
@@ -1273,8 +1335,77 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
           </div>
         ) : (
           <>
-        {/* Collapsible tree */}
-        {Object.keys(entityTypes).length === 0 ? (
+        {(totalUnreadCount > 0 || showUnreadOnly) && (
+          <div className="flex items-center justify-between gap-2 px-4 pb-2">
+            <button
+              onClick={showUnreadOnly ? closeUnreadFilter : openUnreadFilter}
+              aria-pressed={showUnreadOnly}
+              className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                showUnreadOnly
+                  ? 'bg-blue-600 text-white hover:bg-blue-500'
+                  : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+              }`}
+              title={showUnreadOnly ? 'Back to all pages' : 'Show only unread pages'}
+            >
+              {!showUnreadOnly && <span className="block w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400" aria-hidden="true" />}
+              Unread · {totalUnreadCount}
+              {showUnreadOnly && <X className="w-3.5 h-3.5" aria-hidden="true" />}
+            </button>
+            {showUnreadOnly && totalUnreadCount > 0 && (
+              <button
+                onClick={() => (totalUnreadCount > 20 ? setShowMarkAllConfirm(true) : handleMarkAllRead())}
+                className="text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+        )}
+        {/* Unread list, or the collapsible tree */}
+        {showUnreadOnly ? (
+          unreadList.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-gray-500 dark:text-gray-400">You're all caught up.</p>
+          ) : (
+            <ul className="px-2 space-y-0.5">
+              {unreadList.map(({ path, sectionName }) => {
+                const meta = pagesMetadata[path];
+                const unread = isUnread(path) && selectedPage !== path;
+                return (
+                  <li key={path}>
+                    <button
+                      onClick={() => fetchPageContent(path)}
+                      className={`w-full text-left px-2 py-2 rounded-lg text-sm transition-colors flex items-start gap-2.5 ${
+                        selectedPage === path
+                          ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                          : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                      }`}
+                    >
+                      <span className="pt-1.5"><UnreadDot show={unread} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate leading-tight ${unread ? 'font-semibold text-gray-900 dark:text-white' : ''}`}>
+                          {formatPageName(path).replace(/-/g, ' ')}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500">
+                          <span className="truncate">{sectionName}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className={meta?.change === 'created' ? 'text-green-600 dark:text-green-400' : ''}>
+                            {meta?.change === 'created' ? 'New' : 'Updated'}
+                          </span>
+                          {meta?.changed_at && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums shrink-0">{timeAgo(meta.changed_at)}</span>
+                            </>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )
+        ) : Object.keys(entityTypes).length === 0 ? (
           <p className="text-gray-500 text-sm">No pages found. Ingest some data first!</p>
         ) : (
           <div className="space-y-1">
@@ -1378,7 +1509,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
                                   : 'hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
                               }`}
                             >
-                              <FileText className="w-4 h-4 mr-2 flex-shrink-0 opacity-40" />
+                              <span className="w-4 mr-2 flex-shrink-0 flex items-center justify-center">
+                                <UnreadDot show={pagesMetadata[pagePath]?.read === false && selectedPage !== pagePath} />
+                              </span>
                               <span className={`break-all line-clamp-2 leading-tight${
                                 pagesMetadata[pagePath]?.read === false && selectedPage !== pagePath
                                   ? ' font-semibold text-gray-900 dark:text-white'
@@ -1801,7 +1934,17 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
                   <p className="text-xs text-gray-400 dark:text-gray-600 mb-8">
                     {totalPageCount} page{totalPageCount !== 1 ? 's' : ''} across{' '}
                     {entityTypeCount} {entityTypeCount !== 1 ? 'sections' : 'section'}
-                    {totalUnreadCount > 0 && ` · ${totalUnreadCount} unread`}
+                    {totalUnreadCount > 0 && (
+                      <>
+                        {' · '}
+                        <button
+                          onClick={openUnreadFilter}
+                          className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                        >
+                          {totalUnreadCount} unread
+                        </button>
+                      </>
+                    )}
                   </p>
 
                   {sectionStats.length > 0 && (
@@ -2167,6 +2310,15 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, init
           confirmLabel="Archive"
           onConfirm={handleBulkArchivePages}
           onCancel={() => setShowConfirm(false)}
+        />
+      )}
+
+      {showMarkAllConfirm && (
+        <ConfirmDialog
+          message={`Mark all ${totalUnreadCount} unread pages as read?`}
+          confirmLabel="Mark all read"
+          onConfirm={handleMarkAllRead}
+          onCancel={() => setShowMarkAllConfirm(false)}
         />
       )}
 

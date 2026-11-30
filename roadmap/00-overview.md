@@ -1,4 +1,4 @@
-# Faragopedia — 10-Point Roadmap
+# Faragopedia — Roadmap (10 points + 11, added 2026-11-30)
 
 > Authored 2026-07-07 after a full review of the codebase (`Faragopedia-Sales`), the live app at `faragopedia.ai-wise.uk`, a backend security audit, a frontend-architecture review, and competitive research against Outline, BookStack, Wiki.js, Notion, Confluence, Docmost, Slite, AppFlowy, AnyType and Obsidian.
 >
@@ -26,6 +26,7 @@ A capable single-user, file-based, LLM-powered wiki: entity-folder markdown page
 | [08](08-collaboration-comments-notifications.md) | Comments, @mentions, notifications & activity feed | **P2** | M–L | No in-app discussion; teams leak context to Slack. |
 | [09](09-ai-semantic-search-grounded-qa.md) | Semantic search, grounded Q&A & autolinking | **P1** | M–L | Search is keyword-only; chat spends an LLM relevance pass over the full page catalog every question, uncited (lint is the true whole-wiki prompt). Semantic + RAG with citations is the core differentiator. |
 | [10](10-ux-polish-command-palette-accessibility.md) | UX polish: Cmd+K, onboarding, feedback, accessibility | **P2** | M | 20+ unlabeled icon buttons, zero modal focus management, patchy loading feedback, no command palette. Adoption polish. |
+| [11](11-visual-design-refresh.md) | Visual design refresh (type, buttons, icons) + unread dots & Unread filter | **P1** (dots/filter) / P2 | S + M | Added 2026-11-30. No chosen typeface, 4 radii, 95 bold/semibold uses, no shared Button; unread pages only bolded. Colours stay. |
 
 ## Note on the items you named
 
@@ -44,7 +45,8 @@ Dependencies drive the order more than raw priority:
 4. **Team layer:** **04** (permissions/sharing, needs 03+06; its step 0 — replacing the server-global "active workspace" with per-request context — is the hidden prerequisite for all multi-user work) → **05** (admin/audit/cost, needs 03/04).
 5. **Content trust & collaboration:** **07** (history) → **08** (comments/notifications, reuses 05's audit infra).
 6. **Differentiator:** **09** (semantic search/RAG) — schedule after 05 so its embedding/query spend is visible; independent enough to start earlier if desired.
-7. **Continuous:** **10** (UX polish) — the accessibility/feedback quick wins can ride along in every other branch; the command palette wants 06 and is best after 09.
+7. **Look & feel:** **11** — part A (unread dots/filter) ships any time; foundations land before 10 so 10 builds on the new components.
+8. **Continuous:** **10** (UX polish) — the accessibility/feedback quick wins can ride along in every other branch; the command palette wants 06 and is best after 09.
 
 ```
 01 ─┐

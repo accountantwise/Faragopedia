@@ -16,6 +16,8 @@ Who counts as a child is decided from the callsheet, because callsheets never gi
   and every CHAPERONE: chaperones are often parents, and the row usually names the child;
 - talent a chaperone row says it is "for": a chaperone means a minor, even on an adult job
   booked through an adult agency;
+- every talent row on a job with a chaperone in any wording ("TALENT CHAPERONE",
+  "MODEL'S CHAPERONE (Sam)"), even when the row does not say who it is for;
 - once any child is found on a job, every other talent row on that job too. Callsheets
   give no ages, and a child can appear with no signal at all (a first name in a call-time
   line, a "FRIEND" booked direct), so one confirmed child is treated as a children's cast.
@@ -42,6 +44,12 @@ KIDS_AGENCIES = ("bruce and brown", "bruce & brown", "maya inc", "bizzy", "arwen
 KIDS_WORDS = re.compile(r"\b(kids?|kidz|kidso|kidsa|children|childrens|child|junior|juniors|baby|babies)\b", re.I)
 CHILD_ROLE = re.compile(r"\b(young|child|kid|kids|baby|boy|girl|teen|toddler|infant|junior)\b", re.I)
 PARENT_ROLE = re.compile(r"\b(mother|father|mum|mom|dad|parent|guardian|chaperone)\b", re.I)
+# Agencies whose whole name is a parent word. "Parent" is a London artist agency
+# (directors, photographers): "LEAD PRODUCER: NAME @ PARENT" is an adult producer, not a
+# child's parent (job 393, Nick 2026-11-21). Exact name only: "Parent of X", "c/o parent"
+# and any parent word in the role are still withheld. "Parent Global" is the same
+# agency under its later name (job 253, 2022).
+NOT_PARENT_AGENCIES = ("parent", "parentglobal")
 # "CHAPERONE (for Sam, Model)" in the role, or "Chaperone for Sam (Model)" in the company.
 CHAPERONE_FOR = re.compile(r"chaperone\b[^|]*?\bfor\s+([^,()|;]+)", re.I)
 # Everything after the agency itself in an agent's company cell.
@@ -86,10 +94,25 @@ def chaperoned(days) -> set[str]:
     return out - {""}
 
 
+def has_chaperone(days) -> bool:
+    """True when any row on the job, filtered or not, is a chaperone in any wording:
+    "TALENT CHAPERONE", "MODEL'S CHAPERONE (Sam)", "Chaperone" in the company cell.
+    Nick, 2026-11-19: a chaperone means a child is on the job, named or not, so every
+    talent row is withheld. A chaperone that says who it is for is also caught by
+    chaperoned(); this catches the ones that don't."""
+    for d in days:
+        for p in d.sheet.people + list(d.people):
+            if re.search(r"\bchaperones?\b", f"{p.role_raw or ''} {p.company or ''}", re.I):
+                return True
+    return False
+
+
 def why_withheld(p, kids_job: bool, chaperoned_keys: set[str] = frozenset()) -> str | None:
     """Why this callsheet row must not reach the wiki, or None to keep it."""
     role = p.role_raw or ""
-    if PARENT_ROLE.search(role) or PARENT_ROLE.search(p.company or ""):
+    company = p.company or ""
+    if PARENT_ROLE.search(role) or (PARENT_ROLE.search(company)
+                                     and _agency_key(company) not in NOT_PARENT_AGENCIES):
         return "parent"
     if not is_talent(p.canonical):
         return None
@@ -159,7 +182,7 @@ def withhold_minors(days) -> Withheld:
     chap = chaperoned(days)
     seen: set[str] = set()
     # One confirmed child makes every talent row on the job a possible child (see module doc).
-    children_on_job = kids_job or any(
+    children_on_job = kids_job or has_chaperone(days) or any(
         why_withheld(p, kids_job, chap) == "child" for d in days for p in d.people)
     for d in days:
         kept = []

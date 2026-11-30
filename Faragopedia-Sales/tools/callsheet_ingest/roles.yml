@@ -70,7 +70,8 @@
 roles:
   photographer:
     wiki_keep: true
-    aliases: [Photographer, Photographers, Lead Photographer]
+    aliases: [Photographer, Photographers, Lead Photographer, Lookbook Photographer, Still Life Photographer, Runway Photographer, Backstage Photographer, Secondary Photographer, Product Photographer, Photography]
+    # 2024 batch 4 (job 395): Still Life Photographer
     # Deliberately NOT aliases: Photo Assistant, Social Photographer,
     # Backstage Photographer, Lookbook Photographer, Producer (Photographer).
     # High string similarity, different person.
@@ -131,35 +132,113 @@ roles:
       - Production Manager
       - Production Coordinator
       - Producer, Farago Projects
+      # 2024 backfill batch 1 (2026-11-19): producer and coordinator variants under the production heading (jobs 435, 438, 439, 440)
+      - On Set Producer
+      - Line Producer
+      - Local Producer
+      - Local Line Producer
+      - Production Coordinators
+      - Production Co-ordinator
+      # 2024 batch 2: abbreviations and a misprint under the Farago production heading (jobs 421, 424)
+      - Prod. Manager
+      - Prod. Manager, Farago
+      - Production Coord.
+      - Producer Manager
+      # 2024 batch 3: stills and photographer-side producers, and a misprint (jobs 405, 412, 415)
+      - Exeuctive Producer
+      - "Photographer's Producer"
+      - Stills Producer
+      - Stills Production
+      - Still Production
+      - Stills Production Coordinator
+      # 2024 batch 4: department production managers under the Farago heading, and an agency associate producer (jobs 398, 402)
+      - Stills Production Manager
+      - Video Production Manager
+      - Associate Producer
+      # 2024 batch 5: production-partner execs, printed with one or two spaces (job 389)
+      - Executive Producer / Partner
+      - "Executive  Producer / Partner"
+      # 2024 batch 6: plural managers and a Farago project manager (jobs 372, 378)
+      - Production Managers
+      - Project Manager
+      # 2024 batch 7: plurals, local production staff and a fixer (jobs 300, 316, 327, 347, 357)
+      - Producers
+      - Exec. Producer
+      - Local Production Manager
+      - Local Coordinator
+      - Line Producer/Fixer
+      # 2023 batch 1 (jobs 354, 359)
+      - Line Producers
+      # 2023 batch 4 (jobs 301, 306)
+      - Video Line Producer
+      - PM
+      - Prep Production Coordinator
+      # 2023 batch 5 (jobs 288, 296, 297)
+      - Agency Producer
+      - Partner Films Executive Producer
+      - OF Producer
+      - Production Manager / Transport
+      # 2023 batch 6 (job 282): agency booker row "(for <hair stylist>)"
+      - Booking & Production
+      # 2023 batch 7 (job 262, Jamaica local production)
+      - Producer (Jam)
+      - Prod. Co-ordinator
+      # 2022 batch 1 (jobs 242, 245, 250, 253, 254): Farago "PRODUCTION" rows, agency
+      # creative/film producers, Mr+ (Tokyo) local production relabelled PRODUCTION
+      - Production
+      - Production Contact
+      - Production Cordinator
+      - Creative Producer
+      - Film Producer
+      - PC
     # Identified by the PRODUCTION | FARAGO PROJECTS section heading, which is more
     # reliable than the title: 'Producer' also appears under CLIENT.
     # NOT: Production Assistant (48 occurrences, the single most common label in the
     # corpus, and an assistant rather than a producer).
+    # Agency-side producers and project managers ("PRODUCER (for Tim Walker, Photographer)",
+    # printed under an artist's block as "PRODUCER: NAME @ AGENCY") resolve here too, by
+    # the `(for …)` pattern below. Nick, 2026-11-19: show them everywhere, matching the
+    # 2026 pages (Clarabelle Tan, Isabelle Churchill). The company column carries their
+    # agency and the role text keeps who they produce for, so the page never presents
+    # them as Farago's producer.
+    # NOT: show staff (PR lists, dressers, FOH/BTS access, show caller) stay `other`.
+    # NOT: talent-side MANAGER / MANAGEMENT / PUBLICIST (for …) rows stay `other`.
 
   casting_director:
     wiki_keep: true
-    aliases: [Casting Director]
+    aliases: [Casting Director, Casting, Casting Direction, Casting Director Team, Casting Directors, Street Casting, Castng Director]
+    # 2024 batch 3 (job 415): Casting
+    # 2024 batch 5 (job 385): Casting Direction
 
   stylist_lead:
     wiki_keep: true
-    aliases: [Stylist, Head of Styling, Fashion Editor, Womenswear Editor]
+    aliases: [Stylist, Wardrobe Stylist, Head of Styling, Fashion Editor, Womenswear Editor, Stills Stylist, Senior Style Editor and Stylist, Styling Lead, Stylist Womenswear, Stylist Menswear]
+    # 2023 batch 6 (job 281): Styling Lead
+    # 2024 batch 3 (job 415): Stills Stylist
     # NOT: Styling Assistant, Stylist Assistant, Junior Fashion Editor.
 
   hair_lead:
     wiki_keep: true
-    aliases: [Hair Stylist, Hair]
+    aliases: [Hair Stylist, Hair Artist, Hair, Lead Hair, Lead Hair Stylist, Stills Hair Stylist, Model Hair, R.F. Hair, Hairstylist, Campaign Hair, Product Shoot Hair Stylist]
+    # 2024 batch 3 (jobs 412, 415): Lead Hair, Lead Hair Stylist, Stills Hair Stylist
+    # 2024 batch 4 (job 393): Model Hair, and R.F. Hair (the hair stylist for the talent "R.F.")
+    # 2023 batch 4 (job 306): Campaign Hair, Product Shoot Hair Stylist
     # NOT: Hair Assistant.
 
   makeup_lead:
     wiki_keep: true
-    aliases: [Makeup Artist, Make-up Artist, Make Up Artist, Groomer, Manicurist, Nail Artist]
+    aliases: [Makeup Artist, Make-up Artist, Make Up Artist, Hair & Makeup Artist, Groomer, Manicurist, Nail Artist, Hair and Makeup Artist, Lead Makeup, Lead Makeup Artist, Makeup, Stills Makeup Artist, Model Makeup, R.F. Makeup, Manicure, HMU Stylist, Make Up & Hair, Hair and Makeup Stylist, Make Up, Campaign & Product Makeup, Campaign & Product Manicurist, Yseult's Campaign Makeup Artist, Naomi's Makeup Artist, Local Manicure]
+    # 2024 batch 3 (jobs 411, 412, 415): Hair and Makeup Artist, Lead Makeup, Lead Makeup Artist, Makeup, Stills Makeup Artist
+    # 2024 batch 4 (jobs 393, 400): Model Makeup, R.F. Makeup, Manicure
+    # 2023 batch 4 (jobs 301, 306): Campaign & Product Makeup, Campaign & Product Manicurist, Yseult's/Naomi's makeup artists, Local Manicure
     # NOT: Makeup Assistant, Groomer Assistant, Nail Artist Assistant.
 
   art_director:
     # CONFIRMED by Simon 2026-08-31, having been absent from the brief's keep-list:
     # "anything that's a director or important, obviously we want to keep it."
     wiki_keep: true
-    aliases: [Art Director, Head of Art Direction, Art Direction]
+    aliases: [Art Director, Art Directors, Senior Art Director, Head of Art Direction, Art Direction, Associate Art Director, Art Direction Team]
+    # 2023 batch 6 (jobs 275, 277): Associate Art Director, Art Direction Team
     # NOT: Art Direction Assistant, Art Director Assistant, Art Director Agent.
 
   agent:
@@ -228,6 +307,274 @@ roles:
       - Runner
       - Driver
       - Security
+      # 2024 backfill batch 1 (2026-11-19): not shown; classified so they leave the `other` report
+      - Drivers
+      - Minibus Driver
+      - ATV Drivers
+      - Key Grip
+      - Set Builder
+      - Set Builders
+      - Tailor
+      - Seamstress
+      - Sound Recordist
+      - Steadicam Operator
+      # 2024 batch 2
+      - Steadicam
+      - Electric
+      - BB Grip
+      - BBE
+      - Boom Op
+      - Sound Mixer
+      - Sound Op
+      - Desk Op
+      - Builder
+      - Builders
+      - Loader
+      - Camera Trainee
+      - Dresser
+      - Generator Engineer
+      # 2024 batch 4 (jobs 393-403): hidden either way, aliased to quiet the report
+      - Production Drivers
+      - Motorhome Driver
+      - Motorhome Drivers
+      - Trailer Driver
+      - Stills Driver
+      - Lighting Driver
+      - Genie Engineer
+      - Genie Op
+      - Security Guards
+      - Guard
+      - Tailors
+      - Lighting Tech
+      - Digi Op
+      - Film Loader
+      - B-Roll
+      - BTS Photographer
+      - BTS Motion
+      - Polaroid Photographer
+      - Desk Operator
+      - Moco Operator
+      - Prosthetics Designer
+      - Writer
+      - Location Contact
+      # 2024 batch 3 (jobs 404-415): hidden either way, aliased to quiet the report
+      - Runners
+      - Electrician
+      - "Electrician /Desk Op"
+      - Unit Driver
+      - Wardrobe Driver
+      - Camera Truck Driver
+      - Styling Van Driver
+      - Driver VIP
+      - Generator Operator
+      - Genny Operator (Day 1)
+      - Genny Operator (Day 2)
+      - Spark (Day 1)
+      - Spark (Day 2)
+      - Spark TD (Day 1)
+      - Spark TD (Day 2)
+      - VTR
+      - Video Playback
+      - SFX
+      - SFX Supervisor
+      - Snow SFX Supervisor
+      - Snow SFX Technician
+      - VFX Supervisor
+      - Sound Operator
+      - Lighting Technician
+      - Cam Op
+      - 2nd Grip
+      - Supervising Rigger
+      - Props
+      - Construction
+      - Set Dresser
+      - Digital Tech
+      - Videographer
+      - Seamstresses
+      - Motorhome
+      - White Gloves
+      # 2024 batch 6 (jobs 367, 368, 369, 372, 377): hidden technical bench
+      - Videographers
+      - BTS Videographer
+      - BTS Videoographer
+      - Backstage Videographer
+      - Cinematographer
+      - Camera Operator
+      - Lighting
+      - Sound
+      - Scissor Lift Op
+      - Stage Hands
+      - Power
+      - Programmer
+      - Animal Wranglers
+      - Retoucher
+      - Social DP
+      - Social Photographer
+      # 2024 batch 7 (jobs 300, 316, 327, 333, 347, 363): hidden technical bench and drivers
+      - Focus Puller
+      - Video Assist
+      - Propman
+      - Seamtress
+      - Seamstress
+      - Fittings Seamstress Sunday Only
+      - Grip/Standbys
+      - Stunts
+      - Breakdown Artist
+      - Floor Runner
+      - Tracking Vehicle Driver
+      - EQ Van Driver
+      - Van Driver
+      - Production Driver
+      - "Transport: Head Minibus Driver"
+      - Runner / Driver
+      - Art Department & Props
+      - Digital Operator
+      - Socials Videographer
+      - Crew
+      - Crew/Driver
+      - Crew Boss
+      # 2023 batch 1 (jobs 354, 355, 359, 360)
+      - Script Writer
+      - SFX Technicians
+      - Set Runner
+      - Fire Marshal
+      - Hotel Contact
+      - Production Vehicles
+      - Prop Vehicle
+      - Duck Wrangler
+      # 2023 batch 2 (jobs 332, 335, 337, 344, 349)
+      - Set Build
+      - Prop
+      - Prop Hand
+      - Props Stylist
+      - Medic
+      - Studio Contact
+      - Studio Producer
+      - Lighting Desk Op
+      - Master Rigger
+      - Drone Operator
+      - Scrip Supervisor
+      - ARRI Trinity Operator
+      - Editor
+      - Entertainer
+      - Motion (Bolex)
+      - BTS (i-D)
+      - Prop Car Owner
+      # 2023 batch 3 (jobs 313, 319, 321, 328, 329)
+      - Mini Bus Driver
+      - Splitter Driver
+      - Splitter Van Driver
+      - Wardrobe Trailer
+      - Honey Wagon
+      - Dining Bus
+      - Clapper / Loader
+      - HIIT Instructor
+      # 2023 batch 4 (jobs 301, 302, 306, 308, 310)
+      - "Moho Driver"
+      - "Crew Van 1"
+      - "Crew Van 2"
+      - "Crew Van 3"
+      - "Crew Van 4"
+      - "Photo Equipment Van"
+      - "Unit Van"
+      - "Props Van"
+      - "VIP Car"
+      - "Shuttle Driver (Vito) - YK23 FBZ"
+      - "Shuttle Driver (Splitter) - LK70 DHC"
+      - "Shuttle Driver (Splitter) - LM71 NDG"
+      - "Product Video Driver (Splitter) - WX70 FDM"
+      - "Campaign Video Touchdown Van Driver"
+      - "Splitter - LK70 DHA / LK70 DHC"
+      - "Splitter - WX70 FDM"
+      - "Barista"
+      - "Arlington Road Barista"
+      - "SKN-Lab Retoucher"
+      - "Props Person"
+      - "Souvenir"
+      - "FP Kit Manager"
+      - "2nd Camera Operator"
+      - "Photographer Studio Manager"
+      - "Local DGI T"
+      - "Local DGI Τ"
+      - "Dog Trainer"
+      - "Handler"
+      # 2023 batch 5 (jobs 295, 296, 297)
+      - "Day Security @ South Bank Centre/National Theatre"
+      - "Day Security @ St John's Church"
+      - "Day Security @ Cornwall Road + Doon Street"
+      - "Touchdown Van Driver"
+      - "Vito Driver - YK23 FBZ"
+      - "Vito Shuttle Driver - YK23 FBZ"
+      - "Splitter Driver - LK70 DHC"
+      - "Splitter Driver - MJZ2416"
+      - "Splitter Shuttle Driver - LK70 DHC"
+      - "Splitter Shuttle Driver - MJZ2416"
+      - "Minibus Driver - YS15 VLR"
+      - "Minibus Driver - YN16 UKP"
+      - "Production Luton Driver"
+      - "Prolighting Van Driver"
+      - "Green Kit Van"
+      - "Panalux Truck"
+      - "School Room Trailer Driver"
+      - "SKN-Lab Post Production Manager"
+      - "AR Op"
+      - "Specialist Electrician"
+      - "Lighting Spartan"
+      - "Grip Spartan"
+      - "Genny Op"
+      - "Spark (Stand In for Paul Burns Gaffer)"
+      - "Consultant"
+      - "Bird Wrangler"
+      - "EQ"
+      - "Transporter"
+      # 2023 batch 6 (jobs 277, 281, 282)
+      - Sound Engineer
+      - Driver Raketa
+      - 3D Artist
+      - Camera Op
+      # 2023 batch 7 (job 262)
+      - Props Master
+      - Props P.A.
+      - Craft Service Supervisor
+      - "Security #1"
+      - "Security #2"
+      - Client/Agency
+      - Photo Bus
+      - Crew Bus
+      - Talent Bus
+      - Wardrobe Truck
+      - Equipment
+      - "Riggers:"
+      # 2022 batch 1 (jobs 243, 245, 249, 250, 251)
+      - Capenter
+      - Supervisor / Carpenter
+      - Painter
+      - AH Studio Coordinator
+      - Teleprompter Op
+      - Styling Van
+      - Photo Van
+      - Client Van
+      - Crew Minibus
+      - Truck Driver
+      - Translator
+      - Splash Bag Operator
+      - Props Handler
+      - Nurse on Set
+      - Covid Coordinator
+      - Dolly Grip
+      - Crane Grip
+      - Crane Technician
+      - Head Technician
+      - BTS Video
+      - Camera Operator B-Cam
+      - 2nd Unit DP/Camera Op
+      - Lighting Double
+      # 2022 batch 2 (jobs 210, 225, 232)
+      - Fitting Photographer
+      - Social Media Videographer
+      - Meta Operator
+      - Splitz Driver
+      - Base Contact
 
   crew_lead:
     # Heads of department and director-level technical roles. Several are directors in
@@ -265,6 +612,26 @@ roles:
       - DIT
       - Location Manager
       - Art Buyer
+      # 2024 backfill batch 1 (2026-11-19): not shown; classified so they leave the `other` report
+      - DP
+      - Locations Manager
+      - 1st Assistant Director
+      - Local Set Designer
+      # 2024 batch 3 (jobs 405, 407, 415): hidden either way, aliased to quiet the report
+      - Production Designer
+      - Set Design
+      - Stills Set Designer
+      - Unit Manager
+      # 2024 batch 6 (jobs 372, 377)
+      - Key Gaffer
+      - Senior Technical Project Managers
+      # 2024 batch 7 (jobs 300, 327)
+      - Stunt Coordinator
+      - Free Running & Stunt Coordinator
+      # 2023 batch 1 (jobs 354, 355, 360)
+      - Choreographer
+      - Set Studio Manager
+      - Studio Supervisor
 
   assistant:
     # NOT KEPT — the one unambiguous exclusion, stated in both meetings. Everything whose
@@ -276,6 +643,37 @@ roles:
       - 2nd AD
       - 2nd AC
       - 3rd AD
+      # 2024 batch 6: misprints and a short form (jobs 367, 369)
+      - Production Assitant
+      - Production Assitant for Set-Up
+      - Photo Assist
+      # 2024 batch 7 (job 316)
+      - P.A.
+      - Office Manager / P.A.
+      - 1st Lighting Assitant
+      # 2023 batch 1 (jobs 354, 355, 358, 360)
+      - PAs / Drivers
+      - PA / Driver
+      - PA
+      - Braider
+      # 2023 batch 2 (jobs 332, 337, 340)
+      - PA'S/DRIVERS
+      - Grip Trainee
+      - Spark Trainee
+      # 2023 batch 4 (job 301)
+      - Transportation PA
+      # 2023 batch 7 (job 262)
+      - Styling PA
+      # 2022 batch 1 (jobs 243, 245, 248): hidden either way, aliased to quiet the report
+      - Set PA
+      - PA/Driver
+      - PA Driver 2nd Unit
+      - PA Driver Production Van
+      - Pro PA Man & Van
+      - Aux
+      - 2nd 2C
+      - 1st AC B-Cam
+      - Focus Puller 2nd Unit
 
   other:
     # The fallback bucket: any label that matches no alias and no pattern shape.
@@ -309,6 +707,9 @@ roles:
       - Stand In
       - Stand-In
       - Standin
+      # 2024 batch 3 (job 415)
+      - Stand-In Model
+      - Stand In Model
 
   talent:
     wiki_keep: true
@@ -335,7 +736,12 @@ roles:
     # Contact: 1% of talent rows carry a direct number, 44% have an agent row beneath. So
     # in practice the contact route is the agency, via the relational `agent` rule — which
     # now also means talent agents ARE kept, since their principal is kept.
-    aliases: [Talent, Model, Artist Collaborator, Cast]
+    aliases: [Talent, Model, Artist Collaborator, Cast, MW Model, WW Model, Fitting Model, Fit Models, Fit Model, Models, Model (Fitting), Talent (Fitting), Fitting Models, Adidas Runner, Talent 1, Talent 2, Talent 3, Talent 4, Talent 5, Talent 6, Talent 7, Hero Talent, Extra, Campaign Shoot Talent, Product Shoot Talent, Model 1, Model 2, Model 3, Model 4, Model 5, Extra Talent, Grace Fitting Model, Extras]
+    # 2024 batch 3: men's and women's model rows, fitting model (jobs 412, 413): MW Model, WW Model, Fitting Model
+    # 2024 batch 4 (job 393): Fit Models, Fit Model
+    # 2024 batch 5 (job 381): Models
+    # 2023 batch 3 (job 329, On Running athletes): Hero Talent, Extra
+    # 2023 batch 4 (jobs 301, 306): Campaign Shoot Talent, Product Shoot Talent, Model 1-5
 
 # ---------------------------------------------------------------------------------
 # PATTERN RULES — the fallback, for role shapes that recur rather than repeat.
@@ -350,6 +756,15 @@ roles:
 # if a shape needs carve-outs, it belongs in `aliases` instead.
 # ---------------------------------------------------------------------------------
 patterns:
+  - shape: '(?i)^((senior|executive|exec|senior\s+agency|junior\s+agency|junior|jnr|agency|lead|associate)\s+)?(producer|project\s+manager|ep)\b[^(]*\(for\s|^production\s*\(for\s'
+    canonical: production_lead
+    note: >
+      An agency producer named against the artist they produce for: "PRODUCER (for Claire
+      Grech, Hair Stylist)", "PRODUCER: ISABELLE CHURCHILL @ STREETERS (for …)". Anchored
+      on the leading word, so the principal's own role inside the brackets never decides
+      it, and listed first so "(for X, Photo Assistant)" cannot fall to the assistant
+      shape. Chaperone, parent and c/o rows never start with these words.
+
   - shape: '(?i)(?<![a-z])(assistants?|asst\.?s?)(?![a-z])'
     canonical: assistant
     note: >
@@ -367,6 +782,16 @@ patterns:
     canonical: assistant
     note: >
       Numbered deputies. 1st AD/AC are kept as crew; seconds and thirds are not.
+
+  - shape: '(?i)^stand[\s-]?in\b'
+    canonical: stand_in
+    note: >
+      Stand-ins named for the talent they stand in for ("Stand In Bellingham", "Stand In
+      JB"). Hidden like every stand-in. Added in 2024 batch 7 (job 316).
+
+  - shape: '(?i)^runner\s*/\s*driver\b'
+    canonical: crew
+    note: Runner/driver rows with a van or day suffix ("Runner / Driver Van FARAGO"). Hidden. 2024 batch 7.
 
   - shape: '(?i)(?<![a-z])agent(?![a-z])'
     canonical: agent

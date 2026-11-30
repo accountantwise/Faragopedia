@@ -8,6 +8,7 @@ import LintView from './components/LintView';
 import LinkView from './components/LinkView';
 import ChatPanel from './components/ChatPanel';
 import { Home, Loader2, Menu, X } from 'lucide-react';
+import type { PagesMetadata } from './utils/pageMeta';
 import { API_BASE } from './config';
 import SettingsDrawer from './components/SettingsDrawer';
 import { useOperationToasts } from './OperationToastContext';
@@ -27,18 +28,30 @@ const App: React.FC = () => {
   const prevMetadataRef = useRef<Record<string, { ingested: boolean; ingested_at: string | null; tags: string[] }>>({});
   const { completeIngest, completeCrawl } = useOperationToasts();
   const prevFilenamesRef = useRef<Set<string>>(new Set());
-  const [pagesMetadata, setPagesMetadata] = useState<Record<string, { read: boolean; read_at: string | null }>>({});
+  const [pagesMetadata, setPagesMetadata] = useState<PagesMetadata>({});
 
   const handleMarkPageRead = useCallback(async (path: string) => {
     setPagesMetadata(prev => ({
       ...prev,
-      [path]: { read: true, read_at: new Date().toISOString() },
+      [path]: { ...prev[path], read: true, read_at: new Date().toISOString() },
     }));
     fetch(`${API_BASE}/pages/mark-read`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path }),
     }).catch(() => {});
+  }, []);
+
+  const handleMarkAllRead = useCallback(async () => {
+    const readAt = new Date().toISOString();
+    setPagesMetadata(prev => {
+      const next: PagesMetadata = {};
+      for (const [k, v] of Object.entries(prev)) {
+        next[k] = v.read ? v : { ...v, read: true, read_at: readAt };
+      }
+      return next;
+    });
+    fetch(`${API_BASE}/pages/mark-all-read`, { method: 'POST' }).catch(() => {});
   }, []);
 
   const [workspaces, setWorkspaces] = useState<{ id: string; name: string; archived?: boolean }[]>([]);
@@ -127,11 +140,13 @@ const App: React.FC = () => {
       try {
         const pagesRes = await fetch(`${API_BASE}/pages/metadata`);
         if (pagesRes.ok) {
-          const pagesData: Record<string, { read: boolean; read_at: string | null }> = await pagesRes.json();
+          const pagesData: PagesMetadata = await pagesRes.json();
           setPagesMetadata(prev => {
             const merged = { ...prev };
             for (const [k, v] of Object.entries(pagesData)) {
-              if (merged[k]?.read !== true) merged[k] = v;
+              // Keep a page we just marked read locally (the server may not have caught up),
+              // unless the server says it changed again since: then it is unread again.
+              if (merged[k]?.read !== true || v.changed_at !== merged[k]?.changed_at) merged[k] = v;
             }
             return merged;
           });
@@ -281,6 +296,7 @@ const App: React.FC = () => {
             key={activeWorkspaceId}
             pagesMetadata={pagesMetadata}
             onMarkPageRead={handleMarkPageRead}
+            onMarkAllRead={handleMarkAllRead}
             initialPagePath={pendingChatPage}
             onInitialPageConsumed={() => setPendingChatPage(null)}
             homeSignal={homeSignal}

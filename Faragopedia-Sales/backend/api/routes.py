@@ -362,6 +362,15 @@ async def mark_page_read_endpoint(wm: WM, body: MarkReadRequest):
         raise HTTPException(status_code=500, detail=f"Error marking page as read: {str(e)}")
 
 
+@router.post("/pages/mark-all-read")
+async def mark_all_pages_read_endpoint(wm: WM):
+    try:
+        count = await wm.mark_all_pages_read()
+        return {"ok": True, "count": count}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error marking pages as read")
+
+
 @router.get("/pages/{path:path}")
 async def get_page(wm: WM, path: str):
     try:
