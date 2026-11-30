@@ -1,12 +1,13 @@
 import { Badge, Button, cn } from './ui';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   AlertCircle, AlertTriangle, Lightbulb, CheckSquare, Square, Wrench, CheckCircle2,
-  ListChecks, Sparkles, ChevronRight,
+  ListChecks, ChevronRight, X,
 } from 'lucide-react';
 import { API_BASE } from '../config';
 import SnapshotsPanel from './SnapshotsPanel';
 import FixReview, { FixEdit, EditPreview } from './FixReview';
+import ReviewPanel from './ReviewPanel';
 
 type Severity = 'error' | 'warning' | 'suggestion';
 
@@ -21,6 +22,8 @@ interface LintFinding {
   /** A ready-made fix from the checks, and its button label. */
   quick_fix?: string;
   edits?: FixEdit[];
+  /** AI review findings: stable id, for dismissing. */
+  id?: string;
 }
 
 interface LintReport {
@@ -58,7 +61,7 @@ const CHECKS: { id: string; label: string; hint: string }[] = [
   { id: 'duplicate', label: 'Possible duplicates', hint: 'Pages in the same section that may be the same person or company.' },
   { id: 'last_job_date', label: 'Last job dates behind', hint: 'Companies whose last job date is older than a callsheet they appear on.' },
   { id: 'orphan', label: 'Orphan pages', hint: 'Pages nothing else links to.' },
-  { id: 'ai', label: 'AI review', hint: 'Contradictions and gaps found by the AI. Select any to get fixes you can review.' },
+  { id: 'ai', label: 'AI review', hint: 'Contradictions found by the AI review. Select any to get fixes you can review, or dismiss ones that are wrong.' },
 ];
 const SHOWN = 10;
 
@@ -104,7 +107,8 @@ const LinkedText: React.FC<{ text: string; onOpenPage?: (path: string) => void }
 
 const LintView: React.FC<Props> = ({ onOpenPage }) => {
   const [report, setReport] = useState<LintReport | null>(null);
-  const [loading, setLoading] = useState<'checks' | 'ai' | null>(null);
+  const [loading, setLoading] = useState<'checks' | null>(null);
+  const [ai, setAi] = useState<LintFinding[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [applying, setApplying] = useState(false);
@@ -116,8 +120,16 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
   const [snapshotsKey, setSnapshotsKey] = useState(0);
   const snapshotsPanelRef = useRef<HTMLDivElement>(null);
 
-  const run = async (kind: 'checks' | 'ai') => {
-    setLoading(kind);
+  const loadAi = useCallback(async () => {
+    try {
+      const r = await fetch(`${API_BASE}/lint/review/findings`);
+      if (r.ok) { setAi(await r.json()); setSelected(new Set()); }
+    } catch { /* the panel shows errors */ }
+  }, []);
+  useEffect(() => { loadAi(); }, [loadAi]);
+
+  const run = async () => {
+    setLoading('checks');
     setError(null);
     setReport(null);
     setSelected(new Set());
@@ -125,8 +137,8 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
     setCollapsed(new Set());
     setExpandedAll(new Set());
     try {
-      const response = await fetch(`${API_BASE}/${kind === 'checks' ? 'lint/checks' : 'lint'}`, { method: 'POST' });
-      if (!response.ok) throw new Error(kind === 'checks' ? 'The checks failed to run.' : 'The AI review failed to run.');
+      const response = await fetch(`${API_BASE}/lint/checks`, { method: 'POST' });
+      if (!response.ok) throw new Error('The checks failed to run.');
       setReport(await response.json());
     } catch (err: any) {
       setError(err.message);
@@ -142,7 +154,22 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
       return next;
     });
 
-  const aiIndexes = report ? report.findings.map((f, i) => (checkOf(f) === 'ai' ? i : -1)).filter(i => i >= 0) : [];
+  // Check findings (this run) then stored AI review findings; indexes run across both.
+  const findings: LintFinding[] = [...(report?.findings ?? []), ...ai];
+  const nChecks = report?.findings.length ?? 0;
+  const aiIndexes = findings.map((f, i) => (checkOf(f) === 'ai' ? i : -1)).filter(i => i >= 0);
+
+  const dismissAi = async (ids: string[]) => {
+    if (!ids.length) return;
+    try {
+      await fetch(`${API_BASE}/lint/review/dismiss`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
+      });
+    } catch { /* still hide it here */ }
+    const gone = new Set(ids);
+    setAi(prev => prev.filter(f => !f.id || !gone.has(f.id)));
+    setSelected(new Set());
+  };
   const allSelected = aiIndexes.length > 0 && aiIndexes.every(i => selected.has(i));
 
   const post = async (path: string, body: unknown) => {
@@ -157,13 +184,13 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
 
   /** AI findings: the AI proposes small edits, shown for review. Nothing is written yet. */
   const planSelected = async () => {
-    if (!report || selected.size === 0) return;
+    if (selected.size === 0) return;
     const order = Array.from(selected).sort((a, b) => a - b);
     setPlanning('ai');
     setError(null);
     setFixReport(null);
     try {
-      const plan = await post('lint/fix/plan', { findings: order.map(i => report.findings[i]) });
+      const plan = await post('lint/fix/plan', { findings: order.map(i => findings[i]) });
       setReview({
         previews: plan.previews,
         skipped: plan.skipped,
@@ -179,10 +206,9 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
 
   /** Check findings with a ready-made fix: preview their edits. */
   const previewQuickFixes = async (indexes: number[], key: string) => {
-    if (!report) return;
     const edits: FixEdit[] = [];
     const findingOf: number[] = [];
-    indexes.forEach(i => (report.findings[i].edits || []).forEach(e => { edits.push(e); findingOf.push(i); }));
+    indexes.forEach(i => (findings[i].edits || []).forEach(e => { edits.push(e); findingOf.push(i); }));
     if (edits.length === 0) return;
     setPlanning(key);
     setError(null);
@@ -198,7 +224,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
   };
 
   const applyReview = async (indexes: number[]) => {
-    if (!report || !review) return;
+    if (!review) return;
     setApplying(true);
     try {
       const data: FixReport = await post('lint/fix/apply', { edits: indexes.map(i => review.previews[i].edit) });
@@ -210,7 +236,9 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
       indexes.forEach(i => (applied.has(i) ? done : failed).add(review.findingOf[i]));
       failed.forEach(f => done.delete(f));
       done.delete(-1);
-      if (done.size) {
+      const fixedAi = Array.from(done).filter(i => i >= nChecks).map(i => findings[i].id || '').filter(Boolean);
+      if (fixedAi.length) await dismissAi(fixedAi);
+      if (Array.from(done).some(i => i < nChecks)) {
         setReport(r => {
           if (!r) return r;
           const findings = r.findings.filter((_f, i) => !done.has(i));
@@ -232,15 +260,13 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
     }
   };
 
-  const groups = report
-    ? CHECKS.map(c => ({
-        ...c,
-        items: report.findings
-          .map((finding, index) => ({ finding, index }))
-          .filter(({ finding }) => checkOf(finding) === c.id)
-          .sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity]),
-      })).filter(g => g.items.length > 0)
-    : [];
+  const groups = CHECKS.map(c => ({
+    ...c,
+    items: findings
+      .map((finding, index) => ({ finding, index }))
+      .filter(({ finding }) => checkOf(finding) === c.id)
+      .sort((a, b) => RANK[a.finding.severity] - RANK[b.finding.severity]),
+  })).filter(g => g.items.length > 0);
 
   return (
     <div className="h-full w-full overflow-y-auto">
@@ -251,24 +277,19 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
             Checks every page for broken links, orphan pages, field problems and likely duplicates. Takes a few seconds and uses no AI.
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-4">
-            <Button variant="primary" loading={loading === 'checks'} disabled={loading !== null} onClick={() => run('checks')}
+            <Button variant="primary" loading={loading === 'checks'} disabled={loading !== null} onClick={run}
               icon={<ListChecks className="w-4 h-4" />}>
               {loading === 'checks' ? 'Checking…' : 'Run checks'}
             </Button>
-            <Button variant="secondary" loading={loading === 'ai'} disabled={loading !== null} onClick={() => run('ai')}
-              icon={<Sparkles className="w-4 h-4" />}>
-              {loading === 'ai' ? 'Reviewing…' : 'Checks + AI review'}
-            </Button>
           </div>
-          <p className="text-xs text-fg-subtle mt-2 max-w-xl">
-            The AI review also looks for contradictions between pages. It only runs when the whole wiki fits in one AI request; otherwise you get the checks and a note saying why.
-          </p>
         </div>
+
+        <ReviewPanel onFindingsChanged={loadAi} />
 
         {loading && (
           <div className="space-y-1" role="status">
             <p className="text-sm text-fg-muted">
-              {loading === 'checks' ? 'Checking every page…' : 'Running the checks, then the AI review. This can take a minute.'}
+              Checking every page…
             </p>
             <div className="space-y-3 max-w-xl animate-pulse mt-4">
               <div className="h-3.5 bg-surface-muted rounded-full w-3/4"></div>
@@ -323,9 +344,9 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
           </div>
         )}
 
-        {report && (
+        {(report || ai.length > 0) && (
           <div className="space-y-4">
-            <div className={cn(
+            {report && <div className={cn(
               'flex items-start gap-3 p-3 rounded-surface border',
               report.findings.length === 0
                 ? 'bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-900/30'
@@ -337,7 +358,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
               <p className={cn('text-sm font-medium', report.findings.length === 0 ? 'text-green-800 dark:text-green-300' : 'text-fg')}>
                 {report.summary}
               </p>
-            </div>
+            </div>}
 
             {groups.map(group => {
               const open = !collapsed.has(group.id);
@@ -411,6 +432,13 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
                                 <p className="text-xs text-fg-muted mt-0.5">
                                   <LinkedText text={finding.fix_description.replace(/^By hand:\s*/, '')} onOpenPage={onOpenPage} />
                                 </p>
+                              )}
+                              {isAi && finding.id && (
+                                <Button size="xs" variant="ghost" className="mt-1 -ml-1.5" icon={<X className="w-3.5 h-3.5" />}
+                                  onClick={(e) => { e.stopPropagation(); dismissAi([finding.id!]); }}
+                                  onKeyDown={(e) => e.stopPropagation()}>
+                                  Dismiss
+                                </Button>
                               )}
                               {!isAi && (finding.edits || []).length > 0 && (
                                 <Button size="xs" variant="secondary" className="mt-1.5" icon={<Wrench className="w-3.5 h-3.5" />}

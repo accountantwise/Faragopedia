@@ -10,7 +10,8 @@ import zipfile
 from pydantic import BaseModel, Field
 from typing import List, Dict, Literal
 from agent.schema_builder import discover_entity_types, build_schema_md, bootstrap_type_yamls
-from agent import data_lint, wiki_checks, fix_edits
+from agent import data_lint, wiki_checks, fix_edits, review_batches
+from agent.review_job import ReviewRunner
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -90,6 +91,7 @@ class LintFinding(LintFindingBase):
     source: Literal["ai", "rule"] = "ai"
     quick_fix: str = ""
     edits: List[FixEdit] = Field(default_factory=list)
+    id: str = ""  # AI review findings: stable id, for dismissing
 
 class LintReport(BaseModel):
     findings: List[LintFinding] = Field(description="All findings from the lint operation")
@@ -219,6 +221,42 @@ Rules:
 5. Never record anyone under 18, a child model, or their chaperone.
 6. Set `finding` to the number of the finding an edit fixes, and `reason` to one short sentence.
 7. summary: one line, e.g. "4 edits for 3 findings; 1 skipped"."""
+
+
+REVIEW_SYSTEM = """You check a business wiki for problems that only show when related pages are read together. You never invent facts: report only what the pages in front of you show."""
+
+REVIEW_HUMAN = """These pages from the wiki are related. {relation}
+
+{pages}
+
+Find problems that need these pages read together:
+1. Contradictions: two pages state different values for the same fact, e.g. someone's role on the same job, the dates of the same job, which company someone was with on the same job, a status.
+2. A fact one page has wrong or missing when another page here clearly shows it, e.g. a job missing from a contact's history that the callsheet lists them on.
+
+Not problems (do not report them):
+- a person's role or title differing between different jobs: people change roles, and a job_title field shows their latest one;
+- the `source` field, or which job a page was first created from;
+- broken links, orphan pages, empty sections, empty or badly formatted fields, or duplicate pages: code checks cover those;
+- anything missing from a page marked "summary: cut short", or that "can't be verified" from it;
+- judgement calls about how something is classified (industry, department), style or wording, or research outside the wiki;
+- anything about people under 18. Never suggest recording a child, a child model or a chaperone.
+
+Return at most 8 findings, each problem once (several pages showing the same problem is one finding); returning none is a good answer when nothing is wrong. For each:
+- page: the page that should change (e.g. 'contacts/jane-doe.md');
+- severity: 'error' only when two pages give different values for the same fact; 'warning' for a likely mistake; 'suggestion' for a gap;
+- description: name both pages and quote the conflicting values;
+- fix_confidence: 'full' if the pages here settle the right answer, otherwise 'needs_source';
+- fix_description: one sentence saying what to change.
+summary: one line."""
+
+
+# Kinds of review finding the prompt rules out but the model still sometimes returns
+# (measured on 12 live batches, 2026-12-01). Dropped in code: cheaper than a bigger model.
+REVIEW_NOISE = re.compile(
+    r"\bsource (field|attribution)\b|'source'|`source`|\bempty sections?\b|\bsections? (are|is|remain) (empty|unfilled)"
+    r"|\bno content in the\b|\btypically\b|can(no|')t be verified|\bnot (been )?provided\b|\bprovided pages\b"
+    r"|\bwas provided\b",
+    re.I)
 
 
 # Every [[wikilink]] form: [[x]], [[x.md]], [[x#Heading]], [[x|Alias]], [[x#H|Alias]].
@@ -1150,6 +1188,80 @@ class WikiManager:
         os.remove(zip_path)
         if os.path.exists(meta_path):
             os.remove(meta_path)
+
+    # ---- Batched AI review (roadmap 12 part 3, ADR 0014) -----------------------------------
+
+    @property
+    def review_dir(self) -> str:
+        """<workspace>/review: outside wiki/, so a snapshot restore keeps it."""
+        return os.path.join(os.path.dirname(os.path.abspath(self.wiki_dir)), "review")
+
+    def _reviewer(self) -> ReviewRunner:
+        return ReviewRunner.for_dir(self.review_dir)
+
+    @staticmethod
+    def _lint_model() -> str:
+        return os.getenv("LINT_AI_MODEL") or os.getenv("AI_MODEL", "gpt-4o-mini")
+
+    def _review_fn(self):
+        """The per-batch AI call for a run (one LLM client for the whole run)."""
+        llm = self._init_llm("lint")
+        prompt = ChatPromptTemplate.from_messages([
+            SystemMessagePromptTemplate.from_template("{system}"),
+            HumanMessagePromptTemplate.from_template(REVIEW_HUMAN),
+        ])
+        chain = prompt | llm.with_structured_output(_AiLintReport, include_raw=True)
+
+        async def review(batch: dict):
+            out = await chain.ainvoke({
+                "system": REVIEW_SYSTEM,
+                "relation": review_batches.describe(batch),
+                "pages": review_batches.render(batch),
+            })
+            parsed = out.get("parsed") if isinstance(out, dict) else out
+            if parsed is None:
+                raise ValueError(f"The model's reply could not be read: {out.get('parsing_error')}")
+            raw = out.get("raw") if isinstance(out, dict) else None
+            usage = getattr(raw, "usage_metadata", None) or {}
+            refs = {r for r, _m, _t in batch["pages"]}
+            default = f"{batch['anchor']}.md" if batch["anchor"] else "global"
+            found = []
+            for f in parsed.findings[:8]:
+                if REVIEW_NOISE.search(f"{f.description} {f.fix_description}"):
+                    continue
+                page = f.page.strip().lstrip("/")
+                page = page if page.endswith(".md") or page == "global" else f"{page}.md"
+                if page != "global" and page.removesuffix(".md") not in refs:
+                    page = default
+                found.append(LintFinding(**{**f.model_dump(include=set(LintFindingBase.model_fields)),
+                                            "page": page, "check": "ai", "source": "ai"}).model_dump())
+            return (found, usage.get("input_tokens") or batch["tokens"],
+                    usage.get("output_tokens") or review_batches.OUTPUT_TOKENS)
+
+        return review
+
+    def review_status(self) -> dict:
+        return self._reviewer().status()
+
+    def review_estimate(self) -> dict:
+        batches = review_batches.build_batches(self.wiki_dir)
+        return self._reviewer().estimate(batches, self._lint_model())
+
+    async def review_start(self, mode: str) -> dict:
+        return await self._reviewer().start(mode, self.wiki_dir, self._review_fn())
+
+    async def review_resume(self) -> dict:
+        return await self._reviewer().resume(self.wiki_dir, self._review_fn())
+
+    def review_pause(self) -> dict:
+        return self._reviewer().pause()
+
+    def review_findings(self) -> list[LintFinding]:
+        return [LintFinding(**{k: v for k, v in f.items() if k in LintFinding.model_fields})
+                for f in self._reviewer().findings()]
+
+    async def review_dismiss(self, ids: list[str]) -> int:
+        return await self._reviewer().dismiss(ids)
 
     # ---- Fixes as small edits (roadmap 12 part 2) -----------------------------------------
 

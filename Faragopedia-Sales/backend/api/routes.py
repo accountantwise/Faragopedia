@@ -9,7 +9,7 @@ import re
 import zipfile
 import io
 import asyncio
-from typing import Annotated, Dict, List
+from typing import Annotated, Dict, List, Literal
 from agent.wiki_manager import WikiManager, LintFinding, FixEdit, FixReport, Snapshot
 from agent.workspace_manager import (
     get_wiki_dir, get_sources_dir, get_archive_dir, get_snapshots_dir
@@ -48,6 +48,12 @@ class EditsRequest(BaseModel):
         if len(v) > 500:
             raise ValueError('at most 500 edits at a time')
         return v
+
+class ReviewStart(BaseModel):
+    mode: Literal["changes", "full"] = "changes"
+
+class ReviewDismiss(BaseModel):
+    ids: List[str]
 
 class LintFixRequest(BaseModel):
     findings: List[LintFinding]
@@ -587,6 +593,56 @@ async def run_lint_checks(wm: WM):
         return report.model_dump()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error running checks: {str(e)}")
+
+
+@router.get("/lint/review")
+async def review_status(wm: WM):
+    """The batched AI review's current or last run (cheap: for polling)."""
+    return wm.review_status()
+
+
+@router.get("/lint/review/estimate")
+async def review_estimate(wm: WM):
+    """Batches, tokens and estimated cost for 'changes' and 'full'. Reads the wiki."""
+    try:
+        return await asyncio.to_thread(wm.review_estimate)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error estimating the review: {str(e)}")
+
+
+@router.post("/lint/review/start")
+async def review_start(wm: WM, body: ReviewStart):
+    try:
+        return await wm.review_start(body.mode)
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error starting the review: {str(e)}")
+
+
+@router.post("/lint/review/pause")
+async def review_pause(wm: WM):
+    return wm.review_pause()
+
+
+@router.post("/lint/review/resume")
+async def review_resume(wm: WM):
+    try:
+        return await wm.review_resume()
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/lint/review/findings")
+async def review_findings(wm: WM):
+    return [f.model_dump() for f in wm.review_findings()]
+
+
+@router.post("/lint/review/dismiss")
+async def review_dismiss(wm: WM, body: ReviewDismiss):
+    return {"removed": await wm.review_dismiss(body.ids)}
 
 
 @router.post("/lint/fix/plan")
