@@ -53,6 +53,7 @@ current direction.
 | Wiki data maintenance | `tools/wiki_maintenance/` scripts (external API, dry-run default) + `/.claude/skills/faragopedia-*`; notes/link/status rules | [ADR 0008](docs/decisions/0008-wiki-maintenance-toolkit.md) |
 | Callsheet ingest   | `tools/callsheet_ingest/push_job.py` is the only push path; one strict table parser, reconciliation, quarantine, snapshot first; same rules in Lint (`agent/data_lint.py`) | [ADR 0009](docs/decisions/0009-callsheet-ingest-safeguards.md) |
 | Hardening baseline | Rename/snapshot-id/zip checks, staged restore, CORS without credentials, API docs off, `/api/health`, nginx headers (CSP Report-Only), pinned deps + Dependabot, nightly backups pulled by gecko (restic, mirrored to yeti; `ops/backup/`) | [ADR 0012](docs/decisions/0012-tier1-hardening.md) |
+| UI design system   | Inter (self-hosted), colour roles mapped to today's exact shades, 6px/10px radii, shared `src/components/ui/` (Button, IconButton with required label, Badge, Input), Lucide 1.73 at stroke 1.75; dev gallery at `/?ui` | [ADR 0013](docs/decisions/0013-design-system-foundations.md) |
 | VPS access & routing | Browser API same-origin via frontend nginx `/api/` proxy (`VITE_API_BASE_URL=/api`); no public backend hostname; Portainer behind Access (Nick + service token) | [ADR 0010](docs/decisions/0010-vps-same-origin-api-and-portainer-access.md) |
 
 ---
