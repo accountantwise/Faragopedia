@@ -126,3 +126,25 @@ def test_care_of_company_and_child_model_contact_are_flagged(tmp_path):
     assert any("'c/o' contact route" in d and "c/o Parentname" in d for d in descs)
     assert any("'Testchild' looks like a child model" in d for d in descs)
     assert not any("Adult Model" in d for d in descs)
+
+
+def test_child_model_rule_ignores_own_name_and_kids_ranges(tmp_path):
+    # 2026-11-30 false positives. Invented names only: this repo is public.
+    w = tmp_path / "wiki"
+    _page(w, "companies/example-kids.md", '---\nname: "Example Kids"\n---\n')
+    # An adult model whose first name is "Junior", booked via an adult agency.
+    _page(w, "contacts/junior-testperson.md",
+          '---\nname: "Junior Testperson"\njob_title: "Fitting Models"\n---\n\n'
+          "## Overview\n\nJunior Testperson appeared as talent, via Example Models.\n")
+    # Client staff working on a children's range.
+    _page(w, "contacts/client-stylist.md",
+          '---\nname: "Client Stylist"\njob_title: "Ad & Stylist (Girl Section)"\n'
+          'company: "[[companies/example-kids]]"\n---\n\n## Overview\n\nStylist at Example Kids.\n')
+    # Still flagged: a model named Junior who comes through a kids agency.
+    _page(w, "contacts/junior-kidmodel.md",
+          '---\nname: "Junior Kidmodel"\njob_title: "Model"\n---\n\n'
+          "## Overview\n\nModel via Example Kids agency.\n")
+    descs = _descs(w)
+    assert not any("Junior Testperson" in d for d in descs)
+    assert not any("Client Stylist" in d for d in descs)
+    assert any("'Junior Kidmodel' looks like a child model" in d for d in descs)
