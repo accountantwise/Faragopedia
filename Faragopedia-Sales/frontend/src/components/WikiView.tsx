@@ -73,6 +73,122 @@ interface WikiViewProps {
   homeSignal?: number;
 }
 
+// Inline editors for page details. Defined at module level, not inside WikiView:
+// a component declared inside another is a new type on every render, so React
+// remounted these (losing the open editor and the draft) every time WikiView
+// re-rendered, e.g. on the 5-second metadata poll or a hover in the page list.
+const EnumFrontmatterValue: React.FC<{
+  fieldKey: string;
+  value: string;
+  options: string[];
+  indicator: React.ReactNode;
+  isSaving: boolean;
+  onSave: (field: string, value: string) => Promise<void>;
+}> = ({ fieldKey, value, options, indicator, isSaving, onSave }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const select = (opt: string) => {
+    setOpen(false);
+    if (opt !== value) onSave(fieldKey, opt);
+  };
+
+  return (
+    <span ref={ref} className="inline-flex items-center relative">
+      <button
+        disabled={isSaving}
+        onClick={() => setOpen(o => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="focus-ring text-left text-fg cursor-pointer rounded-control px-1 -mx-1 hover:bg-surface-muted bg-transparent border-none"
+      >
+        {value || <span className="text-fg-subtle">—</span>}
+      </button>
+      {indicator}
+      {open && (
+        <span role="listbox" className="absolute left-0 top-full mt-1 z-50 min-w-[140px] p-1 rounded-surface shadow-lg border border-line bg-surface-raised flex flex-col">
+          <button
+            onClick={() => select('')}
+            className="text-left px-2 h-7 rounded-control text-sm text-fg-subtle hover:bg-surface-muted"
+          >
+            —
+          </button>
+          {options.map(opt => (
+            <button
+              key={opt}
+              onClick={() => select(opt)}
+              role="option"
+              aria-selected={opt === value}
+              className={`text-left px-2 h-7 rounded-control text-sm hover:bg-surface-muted ${opt === value ? 'text-accent-fg font-medium' : 'text-fg'}`}
+            >
+              {opt}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+};
+
+const TextFrontmatterValue: React.FC<{
+  fieldKey: string;
+  value: string;
+  indicator: React.ReactNode;
+  onSave: (field: string, value: string) => Promise<void>;
+}> = ({ fieldKey, value, indicator, onSave }) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (editing) inputRef.current?.focus(); }, [editing]);
+
+  const commit = () => {
+    setEditing(false);
+    if (draft !== value) onSave(fieldKey, draft);
+  };
+
+  if (!editing) {
+    return (
+      <span className="inline-flex items-center">
+        <button
+          type="button"
+          className="focus-ring text-left text-fg cursor-text rounded-control px-1 -mx-1 hover:bg-surface-muted"
+          onClick={() => { setDraft(value); setEditing(true); }}
+          title="Click to edit"
+        >
+          {value || <span className="text-fg-subtle">—</span>}
+        </button>
+        {indicator}
+      </span>
+    );
+  }
+
+  return (
+    <input
+      ref={inputRef}
+      value={draft}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={e => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { setDraft(value); setEditing(false); }
+      }}
+      aria-label={fieldKey}
+      className="text-sm text-fg bg-surface border border-accent rounded-control px-1 -mx-1 outline-none ring-2 ring-accent/30 min-w-[6rem] w-full max-w-xs"
+    />
+  );
+};
+
+
 const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMarkAllRead, initialPagePath, onInitialPageConsumed, homeSignal }) => {
   const [pageTree, setPageTree] = useState<PageTree>({});
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
@@ -876,83 +992,27 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
   const READ_ONLY_FM_FIELDS = new Set(['type', 'name']);
 
-  const EnumFrontmatterValue: React.FC<{
-    fieldKey: string;
-    value: string;
-    options: string[];
-    indicator: React.ReactNode;
-    isSaving: boolean;
-    onSave: (field: string, value: string) => Promise<void>;
-  }> = ({ fieldKey, value, options, indicator, isSaving, onSave }) => {
-    const [open, setOpen] = useState(false);
-    const ref = useRef<HTMLSpanElement>(null);
-
-    useEffect(() => {
-      if (!open) return;
-      const handler = (e: MouseEvent) => {
-        if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-      };
-      document.addEventListener('mousedown', handler);
-      return () => document.removeEventListener('mousedown', handler);
-    }, [open]);
-
-    const select = (opt: string) => {
-      setOpen(false);
-      if (opt !== value) onSave(fieldKey, opt);
-    };
-
-    return (
-      <span ref={ref} className="inline-flex items-center relative">
-        <button
-          disabled={isSaving}
-          onClick={() => setOpen(o => !o)}
-          className="text-blue-600 dark:text-blue-400 font-bold text-xs cursor-pointer hover:underline focus:underline outline-none bg-transparent border-none p-0"
-          style={{ fontFamily: 'inherit' }}
-        >
-          {value || '—'}
-        </button>
-        {indicator}
-        {open && (
-          <span className="absolute left-0 top-full mt-1 z-50 min-w-[120px] rounded shadow-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 py-1 flex flex-col">
-            <button
-              onClick={() => select('')}
-              className="text-left px-3 py-1 text-xs text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              —
-            </button>
-            {options.map(opt => (
-              <button
-                key={opt}
-                onClick={() => select(opt)}
-                className={`text-left px-3 py-1 text-xs hover:bg-gray-100 dark:hover:bg-gray-800 ${opt === value ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-gray-800 dark:text-gray-100'}`}
-              >
-                {opt}
-              </button>
-            ))}
-          </span>
-        )}
-      </span>
-    );
-  };
-
-  const FrontmatterValue: React.FC<{ fieldKey: string; raw: string }> = ({ fieldKey, raw }) => {
+  // A render function, not a component, for the same reason as the editors above.
+  const frontmatterValue = (fieldKey: string, raw: string): React.ReactNode => {
     const value = decodeYamlScalar(raw);
     const isSaving = savingField === fieldKey;
     const isSaved = savedField === fieldKey;
     const isReadOnly = READ_ONLY_FM_FIELDS.has(fieldKey);
 
     if (value.startsWith('[') && !value.startsWith('[[')) {
-      return <span className="text-blue-600 dark:text-blue-400 font-bold">{renderFrontmatterValue(raw)}</span>;
+      return <span className="text-fg">{renderFrontmatterValue(raw)}</span>;
     }
 
     if (isReadOnly) {
-      return <span className="text-blue-600 dark:text-blue-400 font-bold">{renderFrontmatterValue(raw)}</span>;
+      // `type` holds the folder's singular ("client"); show it as a label ("Client").
+      if (fieldKey === 'type' && value) return <span className="text-fg">{value.charAt(0).toUpperCase() + value.slice(1)}</span>;
+      return <span className="text-fg">{renderFrontmatterValue(raw)}</span>;
     }
 
     const indicator = isSaving
-      ? <span className="ml-1 text-gray-400 dark:text-gray-500 text-[9px]">…</span>
+      ? <Loader2 className="ml-1.5 w-3 h-3 animate-spin text-fg-subtle" aria-label="Saving" />
       : isSaved
-      ? <span className="ml-1 text-green-500 text-[9px]">✓</span>
+      ? <span className="ml-1.5 text-xs text-green-600 dark:text-green-400" aria-label="Saved">✓</span>
       : null;
 
     if (fieldSchema[fieldKey]) {
@@ -960,53 +1020,6 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
     }
 
     return <TextFrontmatterValue fieldKey={fieldKey} value={value} indicator={indicator} onSave={patchFrontmatterField} />;
-  };
-
-  const TextFrontmatterValue: React.FC<{
-    fieldKey: string;
-    value: string;
-    indicator: React.ReactNode;
-    onSave: (field: string, value: string) => Promise<void>;
-  }> = ({ fieldKey, value, indicator, onSave }) => {
-    const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(value);
-    const inputRef = useRef<HTMLInputElement>(null);
-
-    useEffect(() => { if (editing) inputRef.current?.focus(); }, [editing]);
-
-    const commit = () => {
-      setEditing(false);
-      if (draft !== value) onSave(fieldKey, draft);
-    };
-
-    if (!editing) {
-      return (
-        <span className="inline-flex items-center">
-          <span
-            className="text-blue-600 dark:text-blue-400 font-bold cursor-text hover:underline"
-            onClick={() => { setDraft(value); setEditing(true); }}
-          >
-            {value || <span className="text-gray-300 dark:text-gray-600 italic font-normal">—</span>}
-          </span>
-          {indicator}
-        </span>
-      );
-    }
-
-    return (
-      <input
-        ref={inputRef}
-        value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={e => {
-          if (e.key === 'Enter') commit();
-          if (e.key === 'Escape') { setDraft(value); setEditing(false); }
-        }}
-        className="text-blue-600 dark:text-blue-400 font-bold text-xs bg-transparent border-b border-blue-400 dark:border-blue-600 outline-none min-w-[4rem]"
-        style={{ fontFamily: 'inherit' }}
-      />
-    );
   };
 
   const parseFrontmatter = (text: string) => {
@@ -1129,7 +1142,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
     return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-yellow-100 text-yellow-800 rounded-sm px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="bg-yellow-100 text-yellow-900 dark:bg-yellow-400/25 dark:text-yellow-100 rounded-sm px-0.5">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
@@ -1571,111 +1584,73 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       {/* Main Content - Markdown View */}
       <div className={`flex-grow overflow-y-auto bg-white dark:bg-gray-900 flex-col relative ${!isDesktop && (showMobileList || showChat) ? 'hidden' : 'flex'} ${!isDesktop ? 'pb-24' : ''}`}>
         {/* Navigation Header */}
-        <div className="hidden lg:flex border-b dark:border-gray-800 px-8 py-4 items-center justify-between sticky top-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-10">
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={handleBack}
+        <div className="hidden lg:flex border-b border-line px-6 h-14 shrink-0 items-center justify-between gap-4 sticky top-0 bg-surface/85 backdrop-blur-sm z-10">
+          <div className="flex items-center gap-1 min-w-0">
+            <IconButton
+              label="Back"
               disabled={historyStack.length === 0 || isEditing}
-              className={`p-1.5 rounded-md transition-colors ${
-                historyStack.length === 0 || isEditing ? 'text-gray-300 dark:text-gray-700 cursor-not-allowed' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-              title="Back"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <button
-              onClick={handleForward}
+              onClick={handleBack}
+              icon={<ArrowLeft className="w-4 h-4" />}
+            />
+            <IconButton
+              label="Forward"
               disabled={forwardStack.length === 0 || isEditing}
-              className={`p-1.5 rounded-md transition-colors ${
-                forwardStack.length === 0 || isEditing ? 'text-gray-300 dark:text-gray-700 cursor-not-allowed' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-              }`}
-              title="Forward"
-            >
-              <ArrowRight className="w-5 h-5" />
-            </button>
+              onClick={handleForward}
+              icon={<ArrowRight className="w-4 h-4" />}
+            />
             {selectedPage && (
-              <span className="ml-4 text-sm font-medium text-gray-500 dark:text-gray-400 truncate max-w-[160px] sm:max-w-xs">
-                {selectedPage.split('/').pop()?.replace('.md', '').replace(/-/g, ' ')}
+              <span className="ml-2 flex items-center gap-1.5 text-sm min-w-0">
+                {pageTree && selectedPage.includes('/') && entityTypes[selectedPage.split('/')[0]] && (
+                  <>
+                    <span className="text-fg-muted shrink-0">{entityTypes[selectedPage.split('/')[0]].name}</span>
+                    <span className="text-fg-subtle" aria-hidden="true">/</span>
+                  </>
+                )}
+                <span className="font-medium text-fg truncate">{pageLabel(selectedPage)}</span>
               </span>
             )}
           </div>
 
           {selectedPage && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center gap-1 shrink-0">
               {selectedPages.size === 0 && (
                 <>
                   {isEditing ? (
                     <>
-                      <button
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        className="flex items-center px-3 py-1.5 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors disabled:opacity-50"
-                      >
-                        {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}
-                        Save
-                      </button>
-                      <button
-                        onClick={() => {
-                          setIsEditing(false);
-                          setEditedContent(content || '');
-                        }}
-                        disabled={isSaving}
-                        className="flex items-center px-3 py-1.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-md text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                      >
-                        <X className="w-4 h-4 mr-1.5" />
+                      <Button variant="ghost" disabled={isSaving} onClick={() => { setIsEditing(false); setEditedContent(content || ''); }}>
                         Cancel
-                      </button>
+                      </Button>
+                      <Button variant="success" loading={isSaving} onClick={handleSave} icon={<Save className="w-4 h-4" />}>
+                        Save
+                      </Button>
                     </>
                   ) : !isSystemPage ? (
-                    <button
-                      onClick={() => setIsEditing(true)}
-                      className="flex items-center px-3 py-1.5 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-                    >
-                      <Edit3 className="w-4 h-4 mr-1.5" />
+                    <Button variant="secondary" onClick={() => setIsEditing(true)} icon={<Edit3 className="w-4 h-4" />}>
                       Edit
-                    </button>
+                    </Button>
                   ) : null}
-                  
-                  <button
-                    onClick={handleDownload}
-                    className="p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
-                    title="Download Page"
-                  >
-                    <Download className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() => setShowMoveDialog(true)}
-                    className="p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors"
-                    title="Move to folder..."
-                  >
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                    className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors disabled:opacity-50"
-                    title="Move to Archive"
-                  >
-                    {isDeleting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
-                  </button>
+                  {!isEditing && (
+                    <span className="flex items-center gap-0.5 ml-1 pl-1 border-l border-line">
+                      <IconButton label="Download page" onClick={handleDownload} icon={<Download className="w-4 h-4" />} />
+                      <IconButton label="Move to folder" onClick={() => setShowMoveDialog(true)} icon={<MoveRight className="w-4 h-4" />} />
+                      <IconButton label="Archive page" variant="danger" loading={isDeleting} onClick={handleDelete} icon={<Trash2 className="w-4 h-4" />} />
+                    </span>
+                  )}
                 </>
               )}
-              {selectedPages.size > 0 && (
-                <span className="text-xs font-semibold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-md border border-amber-100">
-                  Bulk mode active
-                </span>
-              )}
+              {selectedPages.size > 0 && <Badge tone="warning">Bulk mode active</Badge>}
             </div>
           )}
         </div>
 
-        <div className="p-8 flex-grow pb-28 lg:pb-8 min-w-0 overflow-x-hidden">
+        <div className="px-5 py-6 sm:px-8 sm:py-8 flex-grow pb-28 lg:pb-8 min-w-0 overflow-x-hidden">
           {contentLoading ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 className="animate-spin mr-2" /> Loading content...
+            <div className="flex items-center justify-center h-full text-sm text-fg-muted" role="status">
+              <Loader2 className="w-4 h-4 animate-spin mr-2" /> Loading page…
             </div>
           ) : isEditing ? (
-            <div data-color-mode="light" className="w-full h-full min-h-[500px] dark:invert dark:hue-rotate-180">
+            // The editor themes itself natively; this replaces the old invert/hue-rotate hack.
+            <div data-color-mode={document.documentElement.classList.contains('dark') ? 'dark' : 'light'} className="w-full h-full min-h-[500px]">
               <MDEditor
                 value={editedContent}
                 onChange={(val) => setEditedContent(val || '')}
@@ -1687,13 +1662,16 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           ) : content ? (
             <>
             {selectedPage && !isEditing && !isSystemPage && (
-              <div className="flex flex-wrap items-center gap-1.5 px-6 pb-3 pt-1 border-b border-gray-100 dark:border-gray-800 bg-gray-50/30 dark:bg-gray-800/30 -mx-8 mb-4">
+              <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-1.5 mb-5">
                 {pageTags.map(tag => (
                   <span key={tag}
-                        className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-800 shadow-sm font-medium">
+                        className="inline-flex items-center gap-0.5 h-6 pl-2 pr-0.5 rounded-control bg-accent-soft text-accent-fg text-xs font-medium">
                     {tag}
                     <button onClick={() => handleRemoveTag(tag)}
-                            className="text-blue-500 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-200 ml-1 leading-none">×</button>
+                            aria-label={`Remove tag ${tag}`}
+                            className="focus-ring inline-flex items-center justify-center w-5 h-5 rounded-control hover:bg-accent/15">
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
                   </span>
                 ))}
                 {addingTag ? (
@@ -1706,8 +1684,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                         if (e.key === 'Enter') handleAddTag(newTagInput);
                         if (e.key === 'Escape') { setAddingTag(false); setNewTagInput(''); }
                       }}
-                      placeholder="tag name"
-                      className="text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded px-2 py-0.5 text-gray-900 dark:text-gray-100 outline-none w-28"
+                      placeholder="Tag name"
+                      aria-label="New tag"
+                      className="focus-ring h-6 w-32 text-xs bg-surface border border-line rounded-control px-2 text-fg placeholder:text-fg-subtle"
                       list="tag-vocab"
                     />
                     <datalist id="tag-vocab">
@@ -1718,18 +1697,23 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                   </div>
                 ) : (
                   <button onClick={() => setAddingTag(true)}
-                          className="text-xs text-gray-500 hover:text-gray-300 px-1">
-                    + tag
+                          className="focus-ring inline-flex items-center gap-1 h-6 px-2 rounded-control text-xs font-medium text-fg-muted hover:text-fg hover:bg-surface-muted border border-dashed border-line">
+                    <Plus className="w-3 h-3" aria-hidden="true" />
+                    Add tag
                   </button>
                 )}
                 {/* AI suggestion chips */}
                 {suggestedTags.map(tag => (
-                  <span key={tag} className="inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-100 dark:border-green-800 shadow-sm font-medium">
-                    ✦ {tag}
+                  <span key={tag} className="inline-flex items-center gap-1 h-6 pl-2 pr-0.5 rounded-control bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium border border-dashed border-green-300 dark:border-green-800">
+                    <Sparkles className="w-3 h-3" aria-hidden="true" />
+                    {tag}
                     <button onClick={() => handleAcceptSuggestedTag(tag)}
-                            className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 font-bold ml-1">Accept</button>
+                            className="focus-ring ml-0.5 h-5 px-1.5 rounded-control font-semibold hover:bg-green-600/15">Add</button>
                     <button onClick={() => setSuggestedTags(prev => prev.filter(t => t !== tag))}
-                            className="text-green-500 dark:text-green-500 hover:text-green-700 dark:hover:text-green-300 ml-1">×</button>
+                            aria-label={`Dismiss suggested tag ${tag}`}
+                            className="focus-ring inline-flex items-center justify-center w-5 h-5 rounded-control hover:bg-green-600/15">
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
                   </span>
                 ))}
               </div>
@@ -1741,22 +1725,28 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                  return (
                    <>
                      {correctAsOf && (
-                       <p className="not-prose text-xs text-gray-500 dark:text-gray-400 mb-4">
-                         Information correct as of <span className="font-medium text-gray-700 dark:text-gray-300">{correctAsOf}</span>
+                       <p className="not-prose text-xs text-fg-muted mb-3">
+                         Information correct as of <span className="font-medium text-fg">{correctAsOf}</span>
                        </p>
                      )}
                      {tags.length > 0 && (
-                       <div className="flex flex-wrap gap-2 mb-8 p-4 bg-gray-50/80 dark:bg-gray-800/80 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm backdrop-blur-sm">
+                       // Page details as a two-column property list (Notion/Linear style)
+                       // rather than uppercase chips. Keys are shown in sentence case.
+                       <dl className="not-prose grid grid-cols-[minmax(6rem,auto)_1fr] sm:grid-cols-[9rem_1fr] gap-x-4 gap-y-1.5 mb-8 px-4 py-3 rounded-surface border border-line bg-surface-muted/60 text-sm">
                          {tags.map((t, idx) => (
-                           <span key={idx} className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 shadow-sm uppercase tracking-wider">
-                             <span className="text-gray-400 dark:text-gray-500 mr-2 text-[10px]">{t.key}:</span>
-                             {isEditing
-                               ? <span className="text-blue-600 dark:text-blue-400 font-bold">{renderFrontmatterValue(t.value)}</span>
-                               : <FrontmatterValue fieldKey={t.key} raw={t.value} />
-                             }
-                           </span>
+                           <React.Fragment key={idx}>
+                             <dt className="text-fg-muted truncate py-0.5" title={t.key}>
+                               {(k => k.charAt(0).toUpperCase() + k.slice(1))(t.key.replace(/_/g, ' '))}
+                             </dt>
+                             <dd className="min-w-0 py-0.5 flex items-center flex-wrap">
+                               {isEditing
+                                 ? <span className="text-fg">{renderFrontmatterValue(t.value)}</span>
+                                 : frontmatterValue(t.key, t.value)
+                               }
+                             </dd>
+                           </React.Fragment>
                          ))}
-                       </div>
+                       </dl>
                      )}
                      <ReactMarkdown
                        remarkPlugins={[remarkGfm]}
@@ -1798,7 +1788,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                                    e.preventDefault();
                                    if (pagePath) fetchPageContent(pagePath);
                                  }}
-                                 className="text-blue-600 hover:underline cursor-pointer font-medium"
+                                 className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
                                >
                                  {props.children}
                                </a>
@@ -1807,7 +1797,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                            return (
                              <a 
                                {...props} 
-                               className="text-blue-600 hover:underline" 
+                               className="text-blue-600 dark:text-blue-400 hover:underline" 
                                target="_blank" 
                                rel="noopener noreferrer" 
                              />
@@ -1823,28 +1813,29 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
 
               {/* Backlinks Section */}
               {backlinks.length > 0 && (
-                <div className="mt-12 pt-8 border-t border-gray-100 dark:border-gray-800">
-                  <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-4 flex items-center">
-                    <FileText className="w-5 h-5 mr-2 opacity-50" />
-                    Linked Mentions
+                <section className="not-prose mt-12 pt-6 border-t border-line" aria-labelledby="linked-mentions">
+                  <h3 id="linked-mentions" className="text-sm font-semibold text-fg mb-3 flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-fg-subtle" aria-hidden="true" />
+                    Linked mentions
+                    <span className="text-xs font-normal text-fg-subtle tabular-nums">{backlinks.length}</span>
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {backlinks.map((link) => (
                       <button
                         key={link}
                         onClick={() => fetchPageContent(link)}
-                        className="text-left p-4 rounded-lg border border-gray-100 dark:border-gray-800 hover:border-blue-200 dark:hover:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-all group"
+                        className="focus-ring text-left px-3 py-2.5 rounded-surface border border-line hover:border-accent/40 hover:bg-accent-soft/50 transition-colors group"
                       >
-                        <div className="text-sm font-medium text-blue-600 dark:text-blue-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 truncate">
-                          {link.split('/').pop()?.replace('.md', '').replace(/-/g, ' ')}
+                        <div className="text-sm font-medium text-fg group-hover:text-accent-fg truncate">
+                          {pageLabel(link)}
                         </div>
-                        <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 uppercase tracking-wider">
-                          Page Reference
+                        <div className="text-xs text-fg-subtle mt-0.5 truncate">
+                          {entityTypes[link.split('/')[0]]?.name || 'Page'}
                         </div>
                       </button>
                     ))}
                   </div>
-                </div>
+                </section>
               )}
             </div>
             </>

@@ -2,7 +2,7 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from './cn';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 export type ButtonSize = 'xs' | 'sm' | 'touch' | 'md' | 'lg';
 
 const variants: Record<ButtonVariant, string> = {
@@ -10,6 +10,7 @@ const variants: Record<ButtonVariant, string> = {
   secondary: 'bg-surface text-fg border border-line hover:bg-surface-muted',
   ghost: 'text-fg-muted hover:text-fg hover:bg-surface-muted',
   danger: 'bg-danger text-white hover:bg-danger-hover',
+  success: 'bg-green-600 text-white hover:bg-green-700', // Save, as before
 };
 
 const sizes: Record<ButtonSize, string> = {
