@@ -1063,6 +1063,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   const totalUnreadCount = sectionStats.reduce((sum, s) => sum + s.unread, 0);
 
   const isUnread = (path: string) => pagesMetadata[path]?.read === false;
+  const bulkIcons = !isDesktop || sidebarWidth >= 340;
 
   // Display names: the page's real title from the search index ("Harbour & Pine"),
   // falling back to the filename ("harbour and pine") before the index loads.
@@ -1239,10 +1240,15 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                 <IconButton label="Clear selection" size="sm" tooltip={false} onClick={clearPageSelection} icon={<X className="w-4 h-4" />} />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <Button size="sm" variant="primary" onClick={() => setShowBulkMoveDialog(true)} icon={<MoveRight className="w-3.5 h-3.5" />}>Move</Button>
-              <Button size="sm" variant="secondary" onClick={handleBulkDownloadPages} icon={<Download className="w-3.5 h-3.5" />}>Download</Button>
-              <Button size="sm" variant="danger" onClick={() => setShowConfirm(true)} icon={<Trash2 className="w-3.5 h-3.5" />}>Archive</Button>
+            {/* Icons only when there's room: the desktop sidebar defaults to 256px, which
+                leaves ~68px per button, too narrow for an icon plus "Download". */}
+            <div className={`grid gap-1 ${bulkIcons ? 'grid-cols-3' : 'grid-cols-[1fr_1.3fr_1fr]'}`}>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="primary" onClick={() => setShowBulkMoveDialog(true)}
+                icon={bulkIcons ? <MoveRight className="w-3.5 h-3.5" /> : undefined}>Move</Button>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="secondary" onClick={handleBulkDownloadPages}
+                icon={bulkIcons ? <Download className="w-3.5 h-3.5" /> : undefined}>Download</Button>
+              <Button size={!isDesktop ? 'touch' : bulkIcons ? 'sm' : 'xs'} variant="danger" onClick={() => setShowConfirm(true)}
+                icon={bulkIcons ? <Trash2 className="w-3.5 h-3.5" /> : undefined}>Archive</Button>
             </div>
           </div>
         )}
