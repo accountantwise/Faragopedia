@@ -670,7 +670,7 @@ async def test_ingest_uses_cache_control_for_anthropic_provider(tmp_path):
 
     assert isinstance(human_message.content, list)
     assert human_message.content[0]["cache_control"] == {"type": "ephemeral"}
-    assert "Current wiki index" in human_message.content[0]["text"]
+    assert "Current knowledge base index" in human_message.content[0]["text"]
     assert "# Index" in human_message.content[0]["text"]
     assert "Existing pages that may need updating" in human_message.content[0]["text"]
     assert "clients/acme.md" in human_message.content[0]["text"]
@@ -727,7 +727,7 @@ async def test_ingest_no_cache_control_for_default_provider(tmp_path):
     system_message, human_message = fake_llm.captured_messages
     assert system_message.content == manager.system_prompt
     assert isinstance(human_message.content, str)
-    assert "Current wiki index" in human_message.content
+    assert "Current knowledge base index" in human_message.content
     assert "# Index" in human_message.content
     assert "existing" in human_message.content
     assert "Source document filename: brief.txt" in human_message.content

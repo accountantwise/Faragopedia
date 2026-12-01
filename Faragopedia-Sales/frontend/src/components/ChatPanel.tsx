@@ -109,8 +109,8 @@ const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = 
             <div className="w-11 h-11 rounded-surface bg-accent-soft flex items-center justify-center mb-3">
               <MessageSquare className="w-5 h-5 text-accent-fg" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-fg">Ask anything about your wiki</p>
-            <p className="text-sm text-fg-muted mt-1 max-w-xs">Answers come from your wiki pages, with links to the pages they used.</p>
+            <p className="text-sm font-medium text-fg">Ask anything about your knowledge base</p>
+            <p className="text-sm text-fg-muted mt-1 max-w-xs">Answers come from your knowledge base, with links to the pages they used.</p>
             <div className="mt-5 flex flex-col gap-1.5 w-full max-w-xs">
               {EXAMPLES.map(q => (
                 <button
@@ -207,7 +207,7 @@ const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = 
               <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle animate-bounce [animation-delay:-0.15s]" />
               <span className="w-1.5 h-1.5 rounded-full bg-fg-subtle animate-bounce" />
             </span>
-            <span className="text-sm text-fg-muted">Searching the wiki…</span>
+            <span className="text-sm text-fg-muted">Searching the knowledge base…</span>
           </div>
         )}
         <div ref={chatBottomRef} />

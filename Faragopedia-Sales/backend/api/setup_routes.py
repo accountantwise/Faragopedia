@@ -37,7 +37,7 @@ def setup_status():
 def setup_config():
     config = get_wiki_config(get_schema_dir())
     if not config:
-        raise HTTPException(status_code=404, detail="Wiki not configured")
+        raise HTTPException(status_code=404, detail="Knowledge base not configured")
     return {"wiki_name": config.get("wiki_name", ""), "org_name": config.get("org_name", "")}
 
 

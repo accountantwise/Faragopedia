@@ -17,7 +17,7 @@ import OperationToastStack from './components/OperationToastStack';
 
 const App: React.FC = () => {
   const [setupState, setSetupState] = useState<'loading' | 'required' | 'ready'>('loading');
-  const [wikiName, setWikiName] = useState('Wiki');
+  const [wikiName, setWikiName] = useState('Knowledge base');
   const [reconfigureMode, setReconfigureMode] = useState(false);
   const [existingFolders, setExistingFolders] = useState<string[]>([]);
   const [currentView, setCurrentView] = useState('Wiki');
@@ -82,7 +82,7 @@ const App: React.FC = () => {
         if (data.setup_required) {
           setSetupState('required');
         } else {
-          setWikiName(data.wiki_name || 'Wiki');
+          setWikiName(data.wiki_name || 'Knowledge base');
           setSetupState('ready');
           fetchWorkspaces();
         }
@@ -202,7 +202,7 @@ const App: React.FC = () => {
       setExistingFolders([]);
       setSetupState('required');
     } else {
-      setWikiName(data.wiki_name || 'Wiki');
+      setWikiName(data.wiki_name || 'Knowledge base');
       setSetupState('ready');
     }
     fetchWorkspaces();
@@ -310,7 +310,7 @@ const App: React.FC = () => {
           <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-3xl w-full mx-auto h-full flex flex-col">
             <h1 className="text-2xl font-semibold text-fg tracking-tight">AI assistant</h1>
             <p className="text-sm text-fg-muted mt-1 mb-5">
-              Ask questions about your data. Answers are built from your wiki pages and link to the pages they used.
+              Ask questions about your data. Answers are built from your knowledge base and link to the pages they used.
             </p>
             <div className="bg-surface rounded-surface border border-line flex-grow flex flex-col overflow-hidden min-h-0">
               <ChatPanel

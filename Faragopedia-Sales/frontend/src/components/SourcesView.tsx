@@ -545,7 +545,7 @@ const SourcesView: React.FC<Props> = ({ sourcesMetadata }) => {
         ) : (
           sources.length === 0 ? (
             <div className="px-4 py-8 text-center">
-              <p className="text-sm text-fg-muted mb-3">No sources yet. Add documents, callsheets or web pages to build the wiki from.</p>
+              <p className="text-sm text-fg-muted mb-3">No sources yet. Add documents, callsheets or web pages to build the knowledge base from.</p>
               <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setShowAddModal(true)}>Add sources</Button>
             </div>
           ) : (

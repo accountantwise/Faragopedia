@@ -209,7 +209,7 @@ const AddSourcesModal: React.FC<Props> = ({ open, onClose, onSourceAdded }) => {
       onClose={onClose}
       size="lg"
       title="Add sources"
-      description="Documents, web pages or text for the AI to build wiki pages from."
+      description="Documents, web pages or text for the AI to build knowledge base pages from."
       icon={<Plus className="w-4 h-4" />}
       bodyClassName="flex flex-col"
     >

@@ -70,7 +70,7 @@ _wiki_manager: WikiManager | None = None
 
 def get_wiki_manager() -> WikiManager:
     if _wiki_manager is None:
-        raise HTTPException(status_code=503, detail="Wiki setup not complete")
+        raise HTTPException(status_code=503, detail="Knowledge base setup not complete")
     return _wiki_manager
 
 def set_wiki_manager(wm: "WikiManager | None") -> None:

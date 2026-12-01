@@ -247,7 +247,7 @@ const WizardShell: React.FC<{ step: number; reconfigure: boolean; onCancel?: () 
       <div className="w-7 h-7 bg-blue-600 rounded-control flex items-center justify-center shrink-0">
         <img src={octopusMark} alt="" aria-hidden="true" className="w-5 h-5" />
       </div>
-      <span className="text-sm font-semibold">{reconfigure ? 'Reconfigure wiki' : 'Set up Faragopedia'}</span>
+      <span className="text-sm font-semibold">{reconfigure ? 'Reconfigure knowledge base' : 'Set up Faragopedia'}</span>
       {step > 0 && (
         <ol className="hidden sm:flex items-center gap-2 ml-4 text-xs" aria-label="Progress">
           {STEPS.map((label, i) => {
@@ -434,7 +434,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
     return (
       <WizardShell step={0} reconfigure={reconfigureMode} onCancel={onCancel}>
         <h1 className="text-2xl font-semibold tracking-tight">Get started</h1>
-        <p className="text-sm text-fg-muted mt-1 mb-6">Set up a new wiki, or restore one from a backup.</p>
+        <p className="text-sm text-fg-muted mt-1 mb-6">Set up a new knowledge base, or restore one from a backup.</p>
         <div className="space-y-2">
           <button
             onClick={() => setStep(1)}
@@ -471,11 +471,11 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
     const canGenerate = !!(wikiName.trim() && orgName.trim() && orgDescription.trim()) && !llmLoading;
     return (
       <WizardShell step={1} reconfigure={reconfigureMode} onCancel={onCancel}>
-        <h1 className="text-2xl font-semibold tracking-tight">{reconfigureMode ? 'Reconfigure your wiki' : 'Tell us about your organisation'}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{reconfigureMode ? 'Reconfigure your knowledge base' : 'Tell us about your organisation'}</h1>
         <p className="text-sm text-fg-muted mt-1 mb-6">The AI uses this to suggest sections and fields for what you track.</p>
         <div className="rounded-surface border border-line bg-surface p-5 space-y-4">
-          <Field label="Wiki name" htmlFor="sw-wiki">
-            <Input id="sw-wiki" placeholder="e.g. Acme Wiki" value={wikiName} onChange={e => setWikiName(e.target.value)} className="h-9" />
+          <Field label="Knowledge base name" htmlFor="sw-wiki">
+            <Input id="sw-wiki" placeholder="e.g. Acme Knowledge Base" value={wikiName} onChange={e => setWikiName(e.target.value)} className="h-9" />
           </Field>
           <Field label="Organisation name" htmlFor="sw-org">
             <Input id="sw-org" placeholder="e.g. Acme Corp" value={orgName} onChange={e => setOrgName(e.target.value)} className="h-9" />
@@ -595,7 +595,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
   return (
     <WizardShell step={3} reconfigure={reconfigureMode} onCancel={onCancel}>
       <h1 className="text-2xl font-semibold tracking-tight">Ready to launch</h1>
-      <p className="text-sm text-fg-muted mt-1 mb-6">Check what will be created, then launch the wiki.</p>
+      <p className="text-sm text-fg-muted mt-1 mb-6">Check what will be created, then launch the knowledge base.</p>
 
       <div className="rounded-surface border border-line bg-surface overflow-hidden">
         <div className="px-4 py-3 border-b border-line">
@@ -631,7 +631,7 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onComplete, onCancel, reconfi
       <div className="flex justify-between gap-2 mt-6">
         <Button variant="ghost" size="lg" onClick={() => setStep(2)} icon={<ArrowLeft className="w-4 h-4" />}>Back</Button>
         <Button variant="primary" size="lg" loading={launching} onClick={handleLaunch} icon={<Rocket className="w-4 h-4" />}>
-          {launching ? 'Launching…' : 'Launch wiki'}
+          {launching ? 'Launching…' : 'Launch knowledge base'}
         </Button>
       </div>
     </WizardShell>

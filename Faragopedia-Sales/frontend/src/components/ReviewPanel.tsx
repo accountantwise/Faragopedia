@@ -198,7 +198,7 @@ const ReviewPanel: React.FC<Props> = ({ onFindingsChanged }) => {
           open
           onClose={() => setConfirmFull(false)}
           size="md"
-          title="Review the whole wiki?"
+          title="Review the whole knowledge base?"
           icon={<Sparkles className="w-4 h-4" />}
           footer={
             <>

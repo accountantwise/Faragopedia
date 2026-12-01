@@ -366,7 +366,7 @@ const LinkView: React.FC = () => {
               <div className="min-w-0">
                 <h1 className="text-2xl font-semibold text-fg tracking-tight">Link view</h1>
                 <p className="text-sm text-fg-muted mt-1 max-w-2xl">
-                  Every page and its wikilinks in one map. Hover a page to see its connections; click to focus and read it.
+                  Every page and its links in one map. Hover a page to see its connections; click to focus and read it.
                 </p>
               </div>
               <div className="relative w-full sm:w-72 shrink-0" onClick={(e) => e.stopPropagation()}>

@@ -296,7 +296,7 @@ const ArchiveView: React.FC = () => {
         <section>
           <h2 className="text-sm font-semibold text-fg mb-3 flex items-center gap-2">
             <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-            Archived wiki pages
+            Archived pages
             <span className="text-xs font-normal text-fg-subtle tabular-nums">{archivedPages.length}</span>
           </h2>
           {archivedPages.length === 0 ? (
