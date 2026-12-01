@@ -137,9 +137,9 @@ class Snapshot(BaseModel):
 # a prompt-caching breakpoint separately from the (always-different) source
 # document and instructions. Concatenated with "\n\n" these reproduce the
 # original single-block template byte-for-byte.
-INGEST_HUMAN_TEMPLATE_PREFIX = """You are ingesting a new source document into the Farago Projects wiki.
+INGEST_HUMAN_TEMPLATE_PREFIX = """You are ingesting a new source document into the Farago Projects knowledge base.
 
-Current wiki index:
+Current knowledge base index:
 {index_content}
 
 Existing pages that may need updating:
@@ -151,7 +151,7 @@ Source document content:
 
 Instructions:
 1. Identify all entities in the source that match the Farago schema. Available entity folders: {entity_types}.
-2. For each entity, produce a complete wiki page with valid YAML frontmatter matching the schema for that entity type.
+2. For each entity, produce a complete knowledge base page with valid YAML frontmatter matching the schema for that entity type.
 3. Use the exact file path format: "clients/brand-name.md", "photographers/first-last.md", "productions/YYYY-MM-client-description.md", etc.
 4. File names must be lowercase and hyphen-separated.
 5. For existing pages (action="update"), produce the full merged content.
@@ -159,16 +159,16 @@ Instructions:
 7. Always use [[subdir/page-name]] wikilink syntax for cross-references.
 8. Write a 2-3 line log_entry summarising what was ingested."""
 
-RELEVANCE_HUMAN_TEMPLATE = """Given the wiki index below, list the 3-5 most relevant page paths to answer the user query.
+RELEVANCE_HUMAN_TEMPLATE = """Given the knowledge base index below, list the 3-5 most relevant page paths to answer the user query.
 Return ONLY a comma-separated list of relative page paths (e.g. 'clients/louis-vuitton.md, contacts/jane-doe.md').
 If nothing is relevant, return 'None'.
 
-Wiki index:
+Knowledge base index:
 {index}
 
 Query: {query}"""
 
-ANSWER_HUMAN_TEMPLATE = """Answer the user query using the provided wiki context.
+ANSWER_HUMAN_TEMPLATE = """Answer the user query using the provided knowledge base context. Call it "the knowledge base", never "the wiki".
 Cite sources using [[subdir/page-name]] wikilink syntax.
 If the context doesn't contain the answer, say so.
 
@@ -177,9 +177,9 @@ Context:
 
 Query: {query}"""
 
-LINT_HUMAN_TEMPLATE = """Perform a lint operation on the Farago Projects wiki.
+LINT_HUMAN_TEMPLATE = """Perform a lint operation on the Farago Projects knowledge base.
 
-All current wiki pages:
+All current knowledge base pages:
 {wiki_content}
 
 Instructions (per SCHEMA.md lint operation):
@@ -192,12 +192,12 @@ Return findings grouped by severity: 'error' (structural problems), 'warning' (d
 Use page='global' for findings that are not specific to one page.
 
 For each finding also set:
-- fix_confidence: 'full' if the fix can be applied entirely from existing wiki context; 'stub' if a useful starting-point page or edit can be created but the user will need to complete it; 'needs_source' if fixing requires ingesting new external source material first.
+- fix_confidence: 'full' if the fix can be applied entirely from existing knowledge base context; 'stub' if a useful starting-point page or edit can be created but the user will need to complete it; 'needs_source' if fixing requires ingesting new external source material first.
 - fix_description: A short plain-English sentence describing what will happen when the fix is applied (e.g. "Replace all raw/ paths with source/ across 14 files", "Create a stub concepts/e-sign.md page", "Add [[wikilink]] references from index.md to photographers/jane-doe.md").
 
 Return at most 30 findings total, prioritising errors first, then warnings, then suggestions."""
 
-FIX_EDITS_TEMPLATE = """You are fixing selected lint findings in the Farago Projects wiki by proposing small edits.
+FIX_EDITS_TEMPLATE = """You are fixing selected lint findings in the Farago Projects knowledge base by proposing small edits.
 Code applies each edit exactly, and a person approves every one first.
 
 {context_note}
@@ -215,7 +215,7 @@ Edit operations (fill only the fields each one uses):
 
 Rules:
 1. Change as little as possible. Never rewrite a page to fix one line.
-2. Use only facts already in the wiki. Do not invent names, dates, roles or links.
+2. Use only facts already in the knowledge base. Do not invent names, dates, roles or links.
 3. Links are [[folder/page-name]] and must point at a page that exists, or one you create here.
 4. Skip 'needs_source' findings, and anything you can't fix from what is here; put each in skipped with the reason.
 5. Never record anyone under 18, a child model, or their chaperone.
@@ -223,9 +223,9 @@ Rules:
 7. summary: one line, e.g. "4 edits for 3 findings; 1 skipped"."""
 
 
-REVIEW_SYSTEM = """You check a business wiki for problems that only show when related pages are read together. You never invent facts: report only what the pages in front of you show."""
+REVIEW_SYSTEM = """You check a business knowledge base for problems that only show when related pages are read together. You never invent facts: report only what the pages in front of you show."""
 
-REVIEW_HUMAN = """These pages from the wiki are related. {relation}
+REVIEW_HUMAN = """These pages from the knowledge base are related. {relation}
 
 {pages}
 
@@ -238,7 +238,7 @@ Not problems (do not report them):
 - the `source` field, or which job a page was first created from;
 - broken links, orphan pages, empty sections, empty or badly formatted fields, or duplicate pages: code checks cover those;
 - anything missing from a page marked "summary: cut short", or that "can't be verified" from it;
-- judgement calls about how something is classified (industry, department), style or wording, or research outside the wiki;
+- judgement calls about how something is classified (industry, department), style or wording, or research outside the knowledge base;
 - anything about people under 18. Never suggest recording a child, a child model or a chaperone.
 
 Return at most 8 findings, each problem once (several pages showing the same problem is one finding); returning none is a good answer when nothing is wrong. For each:
@@ -514,7 +514,7 @@ class WikiManager:
             f"generated_at: {generated_at}",
             "---",
             "",
-            "# Wiki Index",
+            "# Index",
             "",
             "## By Type",
             "",
@@ -763,7 +763,7 @@ class WikiManager:
                 sections[sub] = files
 
         lines = [
-            "# Wiki Index — Farago Projects",
+            "# Index — Farago Projects",
             "",
             f"Last updated: {today}",
             "",
@@ -994,7 +994,7 @@ class WikiManager:
         page_names_str = page_names_str.strip()
 
         if page_names_str.lower() == "none":
-            return "I couldn't find relevant information in the wiki to answer your question."
+            return "I couldn't find anything in the knowledge base to answer that."
 
         page_paths = [p.strip() for p in page_names_str.split(",") if p.strip()]
 
@@ -1060,7 +1060,7 @@ class WikiManager:
                     wiki_content += f"\n=== {rel_path} ===\n{f.read()}\n"
 
         if not wiki_content.strip():
-            return LintReport(findings=[], summary="Wiki is empty — nothing to lint.")
+            return LintReport(findings=[], summary="The knowledge base is empty: nothing to check.")
 
         # Code checks first (data_lint + wiki_checks): exact, free, any size.
         checks = self.run_checks()
@@ -1070,7 +1070,7 @@ class WikiManager:
         # roadmap 12 part 3. ~4 characters per token is the usual estimate for English text.
         est_tokens = len(wiki_content) // 4
         if est_tokens > LINT_MAX_TOKENS:
-            summary = (f"{checks.summary} AI review skipped: the wiki is about {est_tokens // 1000}k tokens, "
+            summary = (f"{checks.summary} AI review skipped: the knowledge base is about {est_tokens // 1000}k tokens, "
                        f"over the {LINT_MAX_TOKENS // 1000}k that fit in one AI request.")
             self._append_to_log("lint", summary)
             return LintReport(findings=rule_findings, summary=summary)

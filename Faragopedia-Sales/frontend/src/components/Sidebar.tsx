@@ -27,12 +27,12 @@ const Sidebar: React.FC<SidebarProps> = ({
   onDeleteWorkspace, onRenameWorkspace,
 }) => {
   const menuItems = [
-    { name: 'Wiki', icon: <Book className="w-5 h-5" aria-hidden="true" /> },
-    { name: 'Sources', icon: <Layers className="w-5 h-5" aria-hidden="true" /> },
-    { name: 'Chat', icon: <MessageSquare className="w-5 h-5" aria-hidden="true" /> },
-    { name: 'Links', icon: <Network className="w-5 h-5" aria-hidden="true" /> },
-    { name: 'Archive', icon: <Archive className="w-5 h-5" aria-hidden="true" /> },
-    { name: 'Lint', icon: <Activity className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Wiki', label: 'Knowledge base', icon: <Book className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Sources', label: 'Sources', icon: <Layers className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Chat', label: 'Chat', icon: <MessageSquare className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Links', label: 'Links', icon: <Network className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Archive', label: 'Archive', icon: <Archive className="w-5 h-5" aria-hidden="true" /> },
+    { name: 'Lint', label: 'Lint', icon: <Activity className="w-5 h-5" aria-hidden="true" /> },
   ];
 
   return (
@@ -64,7 +64,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 >
                   <span className={active ? 'text-white' : 'text-gray-400'}>{item.icon}</span>
-                  {item.name}
+                  {item.label}
                 </button>
               </li>
             );

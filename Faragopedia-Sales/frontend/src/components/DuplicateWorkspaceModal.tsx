@@ -55,7 +55,7 @@ const DuplicateWorkspaceModal: React.FC<DuplicateWorkspaceModalProps> = ({
         <legend className="block text-sm font-medium text-fg mb-1.5">What to copy</legend>
         {([
           ['full', 'Full copy', 'All pages, sources and content.'],
-          ['template', 'Empty wiki', 'Folder structure only; the setup wizard configures the rest.'],
+          ['template', 'Empty knowledge base', 'Folder structure only; the setup wizard configures the rest.'],
         ] as const).map(([value, label, hint]) => (
           <label
             key={value}
