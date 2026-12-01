@@ -696,7 +696,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       if (data.errors?.length) {
         setError(`Moved ${movedCount} page(s). Failed: ${data.errors.map((e: { path: string }) => e.path).join(', ')}`);
       } else if (movedCount > 0) {
-        const linkMsg = linkCount > 0 ? ` ${linkCount} wikilink(s) updated.` : '';
+        const linkMsg = linkCount > 0 ? ` ${linkCount} link(s) updated.` : '';
         setError(`Moved ${movedCount} page(s) to ${destination}.${linkMsg}`);
       }
       clearPageSelection();
@@ -1176,7 +1176,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="animate-spin mr-2" /> Loading Wiki...
+        <Loader2 className="animate-spin mr-2" /> Loading the knowledge base…
       </div>
     );
   }
@@ -1190,8 +1190,8 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           type="search"
           value={searchQuery}
           onChange={e => { setSearchQuery(e.target.value); setTagFilter([]); }}
-          placeholder="Search wiki pages…"
-          aria-label="Search wiki pages"
+          placeholder="Search the knowledge base…"
+          aria-label="Search the knowledge base"
           className="flex-1 bg-transparent text-sm text-fg placeholder:text-fg-subtle outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {searchIndex && searchResults && (
@@ -1221,7 +1221,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           <div className="flex items-center gap-0.5">
             {!isDesktop && (
               <IconButton
-                label="Wiki overview"
+                label="Knowledge base overview"
                 onClick={() => { setSelectedPage(null); setContent(null); setShowMobileList(false); }}
                 icon={<FileText className="w-4 h-4" />}
               />
@@ -1875,12 +1875,12 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                     className="w-32 h-32 sm:w-40 sm:h-40 mb-4 shrink-0 drop-shadow-md dark:drop-shadow-none"
                   />
                   <h1 className="text-2xl font-semibold text-fg tracking-tight">
-                    {totalPageCount === 0 ? 'Welcome to your wiki' : 'Welcome to Faragopedia'}
+                    {totalPageCount === 0 ? 'Welcome to your knowledge base' : 'Welcome to Faragopedia'}
                   </h1>
                   <p className="text-sm text-fg-muted mt-2 max-w-md leading-relaxed">
                     {totalPageCount === 0
                       ? 'Faragopedia turns your source documents into a structured, linked knowledge base. Import files or create a page to get started.'
-                      : "Your team's structured, linked knowledge base. Every source document ingested here becomes a searchable, cross-referenced wiki page. Pick a page, or ask the AI chat about anything below."}
+                      : "Your team's structured, linked knowledge base. Every source document ingested here becomes a searchable, cross-referenced page. Pick a page, or ask the AI chat about anything below."}
                   </p>
                 </div>
 
@@ -1975,8 +1975,8 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                 <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-2 text-left">
                   {[
                     { icon: <Link2 className="w-4 h-4" />, text: <>Use <code className="text-fg">[[Page Name]]</code> to link pages together.</> },
-                    { icon: <Tags className="w-4 h-4" />, text: <>Tag pages to filter and organise them as the wiki grows.</> },
-                    { icon: <Sparkles className="w-4 h-4" />, text: <>Open the AI chat to ask about anything in the wiki.</> },
+                    { icon: <Tags className="w-4 h-4" />, text: <>Tag pages to filter and organise them as the knowledge base grows.</> },
+                    { icon: <Sparkles className="w-4 h-4" />, text: <>Open the AI chat to ask about anything in the knowledge base.</> },
                   ].map((tip, i) => (
                     <div key={i} className="flex items-start gap-2.5 rounded-surface bg-surface-muted/60 px-3 py-2.5">
                       <span className="text-fg-subtle mt-0.5 shrink-0" aria-hidden="true">{tip.icon}</span>
@@ -2112,7 +2112,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
           open
           onClose={() => setShowNewFolderDialog(false)}
           title="New folder"
-          description="A folder is a section of the wiki, like Clients or Photographers."
+          description="A folder is a section of the knowledge base, like Clients or Photographers."
           icon={<FolderPlus className="w-4 h-4" />}
           footer={
             <>

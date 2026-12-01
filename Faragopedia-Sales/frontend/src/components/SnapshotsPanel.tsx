@@ -102,7 +102,7 @@ const SnapshotsPanel: React.FC = () => {
                   <div className="flex items-center gap-1">
                     {confirmRestore === snap.id ? (
                       <>
-                        <span className="text-sm text-amber-700 dark:text-amber-400 font-medium mr-1">Overwrite the current wiki?</span>
+                        <span className="text-sm text-amber-700 dark:text-amber-400 font-medium mr-1">Overwrite the current knowledge base?</span>
                         <Button size="sm" variant="ghost" onClick={() => setConfirmRestore(null)}>Cancel</Button>
                         <Button size="sm" variant="primary" onClick={() => restoreSnapshot(snap.id)}>Yes, restore</Button>
                       </>

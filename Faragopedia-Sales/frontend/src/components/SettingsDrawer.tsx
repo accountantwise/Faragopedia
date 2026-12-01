@@ -132,9 +132,9 @@ const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </Section>
 
-        <Section title="Wiki">
+        <Section title="Knowledge base">
           <div className="-mx-3">
-            <Row icon={<RefreshCw className="w-4 h-4" />} label="Reconfigure wiki" hint="Re-run the setup wizard: name, sections and fields." onClick={onReconfigure} />
+            <Row icon={<RefreshCw className="w-4 h-4" />} label="Reconfigure knowledge base" hint="Re-run the setup wizard: name, sections and fields." onClick={onReconfigure} />
           </div>
         </Section>
 

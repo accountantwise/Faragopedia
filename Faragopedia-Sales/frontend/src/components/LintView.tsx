@@ -272,7 +272,7 @@ const LintView: React.FC<Props> = ({ onOpenPage }) => {
     <div className="h-full w-full overflow-y-auto">
       <div className="px-4 py-5 sm:px-8 sm:py-8 max-w-3xl mx-auto pb-24">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold text-fg tracking-tight">Wiki lint</h1>
+          <h1 className="text-2xl font-semibold text-fg tracking-tight">Lint</h1>
           <p className="text-sm text-fg-muted mt-1 max-w-xl">
             Checks every page for broken links, orphan pages, field problems and likely duplicates. Takes a few seconds and uses no AI.
           </p>

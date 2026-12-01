@@ -56,7 +56,7 @@ const Panel: React.FC<{ dark?: boolean }> = ({ dark }) => {
           <h3 className="text-ui font-medium text-fg-muted">Fields</h3>
           <div className="relative">
             <Search className="w-4 h-4 text-fg-subtle absolute left-2.5 top-2" />
-            <Input placeholder="Search wiki pages…" className="pl-8" />
+            <Input placeholder="Search the knowledge base…" className="pl-8" />
           </div>
           <Select defaultValue="clients">
             <option value="clients">Clients</option>
@@ -69,7 +69,7 @@ const Panel: React.FC<{ dark?: boolean }> = ({ dark }) => {
           <h3 className="text-ui font-medium text-fg-muted">Type scale</h3>
           <p className="text-2xl font-semibold">Page title 24 / 600</p>
           <p className="text-xl font-semibold">Section heading 20 / 600</p>
-          <p className="text-base">Body 16 / 400: reading text in wiki pages.</p>
+          <p className="text-base">Body 16 / 400: reading text in pages.</p>
           <p className="text-sm">UI 14 / 400: lists, menus, forms.</p>
           <p className="text-ui font-medium text-fg-muted">Label 13 / 500, muted</p>
           <p className="text-xs text-fg-subtle tabular-nums">Meta 12 / 400 · 1,557 pages · 12m</p>

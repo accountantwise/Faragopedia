@@ -290,8 +290,8 @@ def suggest_schema_llm(org_name: str, org_description: str, llm) -> SuggestedSch
     parser = PydanticOutputParser(pydantic_object=SuggestedSchema)
 
     system = (
-        "You are a wiki schema designer. Given a description of an organisation, "
-        "design the entity types that the wiki should track. Each entity type becomes a folder.\n\n"
+        "You are a knowledge base schema designer. Given a description of an organisation, "
+        "design the entity types that the knowledge base should track. Each entity type becomes a folder.\n\n"
         "Rules:\n"
         "- 3–7 entity types; fewer is better\n"
         "- Each field must have name and type (string | date | integer | enum | list)\n"
@@ -303,7 +303,7 @@ def suggest_schema_llm(org_name: str, org_description: str, llm) -> SuggestedSch
     )
     human = (
         "Organisation: {org_name}\nDescription: {org_description}\n\n"
-        "Design the wiki entity types for this organisation.\n{format_instructions}"
+        "Design the knowledge base entity types for this organisation.\n{format_instructions}"
     )
 
     prompt = ChatPromptTemplate.from_messages([("system", system), ("human", human)])
