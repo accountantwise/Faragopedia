@@ -13,7 +13,7 @@
 | ------------ | -------------------------------------------------------- |
 | **Name**     | Faragopedia-Sales                                        |
 | **Repo**     | `github.com/accountantwise/Faragopedia-Sales`            |
-| **Phase**    | 🟡 MVP Development / Settings Section + Entity Templates planned, ready to implement |
+| **Phase**    | 🟢 In production (VPS). Roadmaps 11 and 12 complete (2026-12-01); see `docs/status.md` → Immediate Next Steps |
 | **Stack**    | Python/FastAPI + React/Vite                              |
 | **Deploy**   | Two Portainer stacks — NUC (dev/test, `main`) and OVHcloud VPS (production, `vps-prod-deploy`). See [Deployment](#deployment) below and [ADR 0007](docs/decisions/0007-vps-production-deployment.md). |
 
@@ -44,7 +44,7 @@ current direction.
 | Database           | File-based (Wiki MD) | —        |
 | File Management    | Archive/Trash System | [ADR 0001](docs/decisions/0001-file-management-and-ingestion.md) |
 | Search Engine      | Client-side JSON Index| —        |
-| Linting System     | AI-powered + Snapshots| —        |
+| Linting System     | Code checks over the whole wiki (`wiki_checks.py`, `data_lint.py`, no AI); batched, incremental AI review in the background (`review_batches.py`, `review_job.py`; state in `<workspace>/review/`); fixes as small previewed edits (`fix_edits.py`); snapshot before every write; archive unlinks backlinks, restore relinks | [ADR 0014](docs/decisions/0014-batched-ai-review.md) |
 | Tagging System     | Frontmatter + Shared  | —        |
 | External API Auth  | Cloudflare Access (Service Token) + backend API-key middleware | [ADR 0003](docs/decisions/0003-external-api-exposure-auth.md) |
 | Link View (Graph)  | Single-pass `GET /pages/graph` + hand-rolled SVG (no graph lib) | [ADR 0005](docs/decisions/0005-link-view-graph-architecture.md) |
@@ -85,7 +85,7 @@ current direction.
 ## Current Status
 
 > See [`docs/status.md`](docs/status.md) for the detailed living status document.
-| Phase        | 🟡 MVP Development / Feature Complete                  |
+| Phase        | 🟢 In production (VPS)                                  |
 
 ...
 
@@ -120,6 +120,9 @@ current direction.
 27. ~~Implement Graph View~~ ✅ (2026-07-04, merged to `main` + `vps-prod-deploy` and redeployed to production 2026-09-10) — shipped as **Link View** on branch `link-view`: grouped-grid wikilink map (not force-directed), hover/focus connection curves, docked reading panel, content search. Backend `GET /pages/graph` builds the whole graph in one pass (ADR 0005). Verified with 35/35 browser checks in light + dark. Deploy also added CI (none existed before) and fixed 4 flaky backend tests — full detail in `docs/status.md` 2026-09-10 entries.
 28. ~~Execute Web Search Sources plan (Faragopedia side)~~ ✅ (2026-05-19) — merged to `main`; 9 new tests passing; Phase 2 smoke test passed end-to-end. Wisecrawler-side `POST /v1/search` deployed with `BRAVE_API_KEY`. Known limitation: JS-rendered/auth-gated URLs (LinkedIn, paywalled sites) fail at Wisecrawler's analyze step — pre-existing crawler behaviour, not a web-search bug.
 29. ~~Author + critically review a 10-point growth roadmap~~ ✅ (2026-07-08) — production hardening, security remediation, auth, permissions/sharing, admin dashboard, routing/frontend refactor, version history, collaboration, semantic search/RAG, UX polish. Docs live in `roadmap/` at the repo root (sibling to this folder, not inside it); verdicts and evidence in `roadmap/00-review-log.md`. All 10 approved for build; sequencing in `roadmap/00-overview.md` — **01 (production hardening) and 02 (security remediation) are next**, since prod currently runs the dev server with no auth. Hand each doc to a build session one at a time.
+30. ~~Roadmap 11 (visual design refresh) and 12 (lint at any wiki size)~~ ✅ (2026-11-30 → 2026-12-01, PRs #58–#74, ADRs 0013 and 0014). Keep the CI UI guard green (`npm run check:ui`). Lint rules for agents: rule findings (`source: "rule"`) never go to the AI fixer; every fix is a `FixEdit` previewed before it is applied; the AI review never resumes spending on its own after a restart.
+31. **Next** 👈 — see `docs/status.md` → Immediate Next Steps: the first full AI review on prod (Nick's call, ≈ $9 on Haiku 4.5), the 39 live check findings, CSP enforcement, and the rest of roadmap 01/02.
+
 
 
 

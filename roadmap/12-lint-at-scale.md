@@ -7,7 +7,7 @@
 | Dependencies | None. Part 3 reuses the page metadata from roadmap 11 part A (`changed_at`) and the operation toasts |
 | Repo | `Faragopedia-Sales` |
 | Branches touched | `feature/lint-code-checks` (part 1), then one branch per part |
-| Review status | **IN PROGRESS.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1 shipped 2026-11-30 (PR #71). Part 1b shipped 2026-12-01 (PR #72). Part 2 shipped 2026-12-01 (PR #73). Part 3: `feature/lint-batched-review`, ADR 0014. Code anchors checked against `main` at `fbe0e0e`. |
+| Review status | **DONE.** Added 2026-11-30 after a manual cleanup of the live wiki. Part 1 shipped 2026-11-30 (PR #71). Part 1b shipped 2026-12-01 (PR #72). Part 2 shipped 2026-12-01 (PR #73). Part 3 shipped 2026-12-01 (PR #74, ADR 0014); the first full review on prod has not been run yet. Code anchors checked against `main` at `fbe0e0e`. |
 
 ## Goal
 
@@ -95,6 +95,6 @@ The original plan:
 1. **Part 1** (done, PR #71): `wiki_checks.py` + tests; `run_checks()`, `/lint/checks`, the `LINT_MAX_TOKENS` guard; `check`/`source` on `LintFinding`; the link rule moves out of `data_lint`; Lint view grouped by check. (*S*)
 2. **Part 1b** (done, PR #72): backlinks in the archive dialog, Unlink/Archive only, restore offers to relink. (*S*)
 3. **Part 2** (done, PR #73): edit-operation fixer and one-click fixes. (*M*)
-4. **Part 3** (this branch, ADR 0014): batching, incremental queue, background job, report file. (*M*)
+4. **Part 3** (done, PR #74, ADR 0014): batching, incremental queue, background job, report file. (*M*)
 
 Fix the callsheet-render quoting bug (part 1's frontmatter findings) in the migration repo when the next backfill batch runs.

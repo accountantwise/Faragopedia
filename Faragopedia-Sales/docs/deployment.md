@@ -22,7 +22,12 @@ The following variables can be configured in your `.env` file or passed as envir
 | `AI_PROVIDER` | The default LLM provider (`openai`, `anthropic`, `google`, `openrouter`) — used for query and any operation without its own override | `openai` |
 | `AI_MODEL` | The default model (e.g., `gpt-4o-mini`, `claude-3-5-sonnet-20240620`) | `gpt-4o-mini` |
 | `INGEST_AI_PROVIDER` / `INGEST_AI_MODEL` | Optional override used only for source ingestion. Omit to fall back to `AI_PROVIDER`/`AI_MODEL`. | - |
-| `LINT_AI_PROVIDER` / `LINT_AI_MODEL` | Optional override used for both wiki linting and applying lint fixes. Omit to fall back to `AI_PROVIDER`/`AI_MODEL`. | - |
+| `LINT_AI_PROVIDER` / `LINT_AI_MODEL` | Optional override used for the AI review, the one-request lint and the AI fixer. Omit to fall back to `AI_PROVIDER`/`AI_MODEL`. Prod: `openrouter` / `anthropic/claude-haiku-4.5` (Gemini 3.5 Flash-Lite was tested on 2026-12-01 and missed almost every contradiction). | - |
+| `LINT_MAX_TOKENS` | Largest wiki (estimated tokens) the one-request AI lint will try; above it, only the code checks run. | `150000` |
+| `REVIEW_BATCH_TOKENS` | Token cap for one AI review batch (ADR 0014). | `12000` |
+| `REVIEW_CONCURRENCY` | AI review batches sent at once. | `4` |
+| `REVIEW_MAX_TOKENS` | Tokens (input + output, as the provider counts them) after which one review run pauses. | `10000000` |
+| `REVIEW_PRICE_IN_PER_M` / `REVIEW_PRICE_OUT_PER_M` | Override the built-in $/M prices used for the review's cost estimate. | built-in table |
 | `OPENAI_API_KEY` | Your OpenAI API key | - |
 | `ANTHROPIC_API_KEY` | Your Anthropic API key | - |
 | `GOOGLE_API_KEY` | Your Google AI (Gemini) API key | - |
@@ -199,13 +204,19 @@ response's `GitConfig.ConfigHash` should match the branch's latest commit.
 
 Bind-mounted from the VPS host at `~/faragopedia-data/` (the `DATA_DIR` env
 var), under a **workspace-scoped** path —
-`~/faragopedia-data/workspaces/<workspace-id>/{wiki,sources,archive,snapshots,schema}/`
+`~/faragopedia-data/workspaces/<workspace-id>/{wiki,sources,archive,snapshots,schema,review}/`
 — not the flat top-level layout the NUC's `.env.example` describes. This
 because the VPS instance went through the multi-workspace `create_workspace`
 path (via "Import from backup" on first setup) rather than the legacy
 single-workspace migration the NUC's checked-in `.env.example` was written
 against. Persists across `docker compose` rebuilds since it's a bind mount,
 not a named volume.
+
+`review/` (since 2026-12-01, ADR 0014) holds the AI review's state: which
+batches were reviewed and when (`state.json`), the stored findings
+(`findings.json`) and the current or last run (`job.json`). It sits outside
+`wiki/` on purpose, so restoring a snapshot doesn't reset it. Deleting it only
+means the next review starts from scratch. The nightly backup includes it.
 
 ---
 
