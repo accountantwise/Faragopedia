@@ -92,16 +92,4 @@ so that it works at any size.
   so nothing is left pointing at a missing page. Restoring the page from the
   Archive can put the links back.
 
-## 6. What's next
-
-- **The first full AI review of the whole wiki** is ready to run. Nick will
-  schedule it; we'll then go through what it finds.
-- **Possible duplicate people:** the checks list 21 likely duplicate people.
-  As with the September duplicate review, we'd like your decision on each.
-  Nick will send you the list separately.
-- **Five pages from callsheet imports** have page details that don't load
-  properly. They'll be fixed with the next batch of callsheets.
-- **Still open from your earlier feedback:** the final wording of the homepage
-  disclaimer, and the items that need a quote first.
-
 Any questions, or anything that looks wrong, just let Nick know.
