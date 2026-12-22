@@ -43,6 +43,20 @@ JOB_SEGMENT = re.compile(r"^(\d{3})(?:[:\-]\d{3})?[_ -]")
 DUPLICATE_FOLDER = re.compile(r"\s*\(\d+\)\s*$")
 
 
+def job_overrides(here: Path = HERE) -> dict[str, tuple[str, str]]:
+    """{lower-cased job folder: (job id, folder)} from jobs-<year>.json beside the manifest.
+
+    2021's job folders carry no leading number, so their London jobs are listed there
+    with IDs like "2021-179" (see backfill_source_pointers.py). Only "london" counts.
+    """
+    out: dict[str, tuple[str, str]] = {}
+    for f in sorted(here.glob("jobs-20*.json")):
+        for folder, entry in json.loads(f.read_text(encoding="utf-8")).get("london", {}).items():
+            folder = folder.rstrip("/")
+            out[folder.lower()] = (str(entry["job"]), folder)
+    return out
+
+
 def job_folders_from_manifest() -> dict[str, str]:
     """{job number: job folder path} for every extracted callsheet.
 
@@ -52,9 +66,15 @@ def job_folders_from_manifest() -> dict[str, str]:
     canonical_job_folder in backfill_source_pointers.py.
     """
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["files"]
+    overrides = job_overrides(MANIFEST.parent)
     out: dict[str, str] = {}
     for entry in manifest.values():
         if entry.get("status") != "done":
+            continue
+        low = entry["dropbox_path"].lower()
+        hit = next((v for k, v in overrides.items() if low.startswith(k + "/")), None)
+        if hit:
+            out.setdefault(hit[0], hit[1])
             continue
         segments = entry["dropbox_path"].strip("/").split("/")
         for i, seg in enumerate(segments):

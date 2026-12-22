@@ -145,3 +145,21 @@ def test_resolve_reports_failure_without_guessing():
     assert links == {}
     assert len(failures) == 1
     assert failures[0][0] == "526"
+
+
+def test_2021_folders_resolve_through_jobs_override(tmp_path, monkeypatch):
+    # 2021 job folders have no leading number; jobs-2021.json gives them IDs like 2021-179.
+    base = "/Sylvia Farago LTD Team Folder/File Storage/2021/Advertising"
+    write_manifest(tmp_path / "manifest.json", {
+        "a": entry(f"{base}/ACME KIDS x ALEX EXAMPLE_FPL179/CALL SHEET/x.pdf"),
+        "b": entry(f"{base}/ACME MAN x SAM SAMPLE/y.pdf"),
+        "c": entry(f"{base}/FP138_ACME x JO PLACEHOLDER/z.pdf"),
+    })
+    (tmp_path / "jobs-2021.json").write_text(json.dumps({
+        "london": {f"{base}/ACME KIDS x ALEX EXAMPLE_FPL179": {"job": "2021-179"},
+                   f"{base}/ACME MAN x SAM SAMPLE": {"job": "2021-171"}},
+        "paris": {f"{base}/FP138_ACME x JO PLACEHOLDER": {"job": "x"}}}))
+    monkeypatch.setattr(bjl, "MANIFEST", tmp_path / "manifest.json")
+    folders = bjl.job_folders_from_manifest()
+    assert folders == {"2021-179": f"{base}/ACME KIDS x ALEX EXAMPLE_FPL179",
+                       "2021-171": f"{base}/ACME MAN x SAM SAMPLE"}
