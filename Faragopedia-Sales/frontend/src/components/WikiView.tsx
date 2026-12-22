@@ -953,9 +953,11 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       });
       setContent(prev => {
         if (!prev) return prev;
+        // A cleared field is saved as '' (as the server writes it), so its row
+        // stays on the page with the "—" placeholder instead of disappearing.
         return prev.replace(
           new RegExp(`^(${field}\\s*:).*$`, 'm'),
-          `$1 ${value}`
+          `$1 ${value === '' ? "''" : value}`
         );
       });
       setSavedField(field);
