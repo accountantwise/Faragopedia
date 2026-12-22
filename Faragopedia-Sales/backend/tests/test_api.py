@@ -365,3 +365,35 @@ def test_archive_with_unlink_and_restore_with_relink_pass_through(client):
 
     r = client.request("DELETE", "/api/pages/bulk", json={"paths": ["clients/test-page.md"], "unlink": True})
     assert r.json()["unlinked_links"] == 2
+
+
+def test_chat_provider_failure_is_503_without_details(client, caplog):
+    import httpx
+    import openai
+    import api.routes as routes
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    err = openai.NotFoundError("old-model is no longer available",
+                               response=httpx.Response(404, request=req), body=None)
+    routes._wiki_manager.query = AsyncMock(side_effect=err)
+    with caplog.at_level("ERROR", logger="faragopedia.chat"):
+        r = client.post("/api/chat?query=hello")
+    assert r.status_code == 503
+    assert "old-model" not in r.text
+    assert "no longer available" in caplog.text
+
+
+def test_chat_other_failure_is_500_without_details(client, caplog):
+    import api.routes as routes
+    routes._wiki_manager.query = AsyncMock(side_effect=RuntimeError("secret path /app/x"))
+    with caplog.at_level("ERROR", logger="faragopedia.chat"):
+        r = client.post("/api/chat?query=hello")
+    assert r.status_code == 500
+    assert "secret path" not in r.text
+    assert "secret path" in caplog.text
+
+
+def test_chat_success(client):
+    import api.routes as routes
+    routes._wiki_manager.query = AsyncMock(return_value="An answer")
+    r = client.post("/api/chat?query=hello")
+    assert r.status_code == 200 and r.json() == {"response": "An answer"}

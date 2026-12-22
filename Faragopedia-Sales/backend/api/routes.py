@@ -9,6 +9,8 @@ import re
 import zipfile
 import io
 import asyncio
+import logging
+import openai
 from typing import Annotated, Dict, List, Literal
 from agent.wiki_manager import WikiManager, LintFinding, FixEdit, FixReport, Snapshot
 from agent.workspace_manager import (
@@ -241,6 +243,9 @@ async def paste_source(payload: dict):
     return {"filename": filename, "message": "Text saved as source"}
 
 
+_chat_logger = logging.getLogger("faragopedia.chat")
+
+
 @router.post("/chat")
 async def chat(wm: WM, query: str):
     if not query or not query.strip():
@@ -248,8 +253,14 @@ async def chat(wm: WM, query: str):
     try:
         response = await wm.query(query)
         return {"response": response}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error processing query: {str(e)}")
+    except openai.APIError:
+        # The AI provider refused or failed (retired model, bad key, no credit, outage).
+        # Log the real cause for the admin; the browser gets a plain message only.
+        _chat_logger.exception("Chat query failed at the AI provider")
+        raise HTTPException(status_code=503, detail="The AI assistant is unavailable right now.")
+    except Exception:
+        _chat_logger.exception("Chat query failed")
+        raise HTTPException(status_code=500, detail="Something went wrong answering that question.")
 
 @router.get("/pages")
 async def list_pages(wm: WM):

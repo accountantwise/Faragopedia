@@ -52,11 +52,14 @@ const ChatPanel: React.FC<Props> = ({ className = '', onLinkClick, showHeader = 
     setChatLoading(true);
     try {
       const response = await fetch(`${API_BASE}/chat?query=${encodeURIComponent(userMessage)}`, { method: 'POST' });
-      if (!response.ok) throw new Error('Chat failed');
+      if (!response.ok) throw new Error(response.status === 503 ? 'unavailable' : 'failed');
       const data = await response.json();
       setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content: data.response }]);
     } catch (err) {
-      setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content: 'Sorry, something went wrong answering that. Please try again.', error: true }]);
+      const content = err instanceof Error && err.message === 'unavailable'
+        ? 'The AI assistant is unavailable right now. Please try again later, and tell your Faragopedia admin if it keeps happening.'
+        : 'Sorry, something went wrong answering that. Please try again.';
+      setChatHistory(prev => [...prev, { id: Date.now(), role: 'assistant', content, error: true }]);
     } finally {
       setChatLoading(false);
       inputRef.current?.focus();
