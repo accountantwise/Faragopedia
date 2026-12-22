@@ -6,6 +6,7 @@ import MDEditor from '@uiw/react-md-editor';
 import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles, Info } from 'lucide-react';
 
 import ChatPanel from './ChatPanel';
+import InternalNotes, { splitInternalNotes } from './InternalNotes';
 import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
@@ -17,6 +18,11 @@ import ConfirmDialog from './ConfirmDialog';
 import ArchiveDialog from './ArchiveDialog';
 import MoveDialog from './MoveDialog';
 import octopusMascot from '../assets/octopus-mascot.webp';
+
+// Whole-page markdown editing is switched off for now: users were deleting
+// frontmatter keys by accident. Field values stay editable inline. Flip this
+// to true to bring the Edit button back.
+const RAW_EDIT_ENABLED = false;
 
 type PageTree = Record<string, string[]>;
 
@@ -196,6 +202,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   const [showImportModal, setShowImportModal] = useState(false);
   const [entityTypes, setEntityTypes] = useState<Record<string, { name: string; description?: string; singular?: string }>>({});
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
+  // The page on screen now, for async callbacks that finish after the reader moves on.
+  const selectedPageRef = useRef<string | null>(null);
+  selectedPageRef.current = selectedPage;
   const [content, setContent] = useState<string | null>(null);
   const [backlinks, setBacklinks] = useState<string[]>([]);
   const [historyStack, setHistoryStack] = useState<string[]>([]);
@@ -575,7 +584,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
       const data = await response.json();
       await fetchPages();
       await fetchPageContent(data.filename);
-      setIsEditing(true); // Open in edit mode immediately
+      if (RAW_EDIT_ENABLED) setIsEditing(true); // Open in edit mode immediately
       setShowMobileList(false); // Move focus to content view on mobile
     } catch (err: any) {
       setError(err.message);
@@ -1649,7 +1658,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                         Save
                       </Button>
                     </>
-                  ) : !isSystemPage ? (
+                  ) : RAW_EDIT_ENABLED && !isSystemPage ? (
                     <Button variant="secondary" onClick={() => setIsEditing(true)} icon={<Edit3 className="w-4 h-4" />}>
                       Edit
                     </Button>
@@ -1745,7 +1754,10 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
             )}
             <div className="wiki-doc prose prose-slate dark:prose-invert max-w-4xl mx-auto break-words">
               {(() => {
-                 const { tags, content: cleanContent } = parseFrontmatter(content);
+                 const { tags, content: fullBody } = parseFrontmatter(content);
+                 // The notes section is shown as its own editable box below the page.
+                 const showNotes = !isEditing && !isSystemPage && !!selectedPage;
+                 const { body: cleanContent, notes } = showNotes ? splitInternalNotes(fullBody) : { body: fullBody, notes: '' };
                  const correctAsOf = asOfDate(cleanContent);
                  return (
                    <>
@@ -1832,6 +1844,19 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                      >
                        {processWikiLinks(cleanContent, pageTree)}
                      </ReactMarkdown>
+                     {showNotes && selectedPage && (
+                       <InternalNotes
+                         pagePath={selectedPage}
+                         notes={notes}
+                         onSaved={(path, newContent) => {
+                           // Only refresh the view if the reader is still on that page.
+                           if (path === selectedPageRef.current) {
+                             setContent(newContent);
+                             setEditedContent(newContent);
+                           }
+                         }}
+                       />
+                     )}
                    </>
                  );
               })()}
@@ -2076,9 +2101,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                       <ActionMenuItem icon={<X className="w-4 h-4" />} disabled={isSaving}
                         onClick={() => { setIsEditing(false); setEditedContent(content || ''); setShowActionMenu(false); }}>Cancel editing</ActionMenuItem>
                     </>
-                  ) : (
+                  ) : RAW_EDIT_ENABLED ? (
                     <ActionMenuItem icon={<Edit3 className="w-4 h-4" />} onClick={() => { setIsEditing(true); setShowActionMenu(false); }}>Edit</ActionMenuItem>
-                  )}
+                  ) : null}
                   <ActionMenuItem icon={<Pencil className="w-4 h-4" />} onClick={() => {
                     if (selectedPage) setRenamePageValue(selectedPage.split('/').pop()?.replace('.md', '').replace(/-/g, ' ') || '');
                     setShowMobileRenameInput(true);

@@ -9,6 +9,7 @@ import yaml
 import zipfile
 from pydantic import BaseModel, Field
 from typing import List, Dict, Literal
+from agent import internal_notes
 from agent.schema_builder import discover_entity_types, build_schema_md, bootstrap_type_yamls
 from agent import data_lint, wiki_checks, fix_edits, review_batches
 from agent.review_job import ReviewRunner
@@ -744,6 +745,28 @@ class WikiManager:
                 f.write(updated)
         self._rebuild_search_index()
 
+    async def set_internal_notes(self, page_path: str, notes: str) -> str:
+        """Replace only the page's Internal Notes section; returns the new page content.
+
+        No AI tag suggestion here (unlike save_page_content): notes are saved often.
+        """
+        if len(notes) > internal_notes.MAX_NOTES_CHARS:
+            raise ValueError(f"Notes are limited to {internal_notes.MAX_NOTES_CHARS} characters.")
+        abs_path = os.path.join(self.wiki_dir, page_path.replace("/", os.sep))
+        if not os.path.exists(abs_path):
+            raise FileNotFoundError(f"Page not found: {page_path}")
+        async with self._write_lock:
+            with open(abs_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            updated = internal_notes.set_notes(content, notes)
+            if updated != content:
+                with open(abs_path, "w", encoding="utf-8") as f:
+                    f.write(updated)
+                self._append_to_log("notes", f"Updated internal notes on {page_path}")
+        if updated != content:
+            self._rebuild_search_index()
+        return updated
+
     def update_index(self):
         """Regenerate index.md grouped by entity subdirectory (dynamic)."""
         index_path = os.path.join(self.wiki_dir, "index.md")
@@ -899,8 +922,14 @@ class WikiManager:
             created_paths = set()
             for page in result.pages:
                 page_full_path = os.path.join(self.wiki_dir, page.path.replace("/", os.sep))
+                old_content = None
                 if not os.path.exists(page_full_path):
                     created_paths.add(page.path)
+                else:
+                    with open(page_full_path, "r", encoding="utf-8") as f:
+                        old_content = f.read()
+                # Internal notes are written by people, never by the AI: keep the page's own.
+                page.content = internal_notes.carry_notes(old_content, page.content, force=True)
                 os.makedirs(os.path.dirname(page_full_path), exist_ok=True)
                 with open(page_full_path, "w", encoding="utf-8") as f:
                     f.write(page.content)
@@ -2163,6 +2192,11 @@ class WikiManager:
         """
         path = os.path.join(self.wiki_dir, page_path.replace("/", os.sep))
         async with self._write_lock:
+            # A whole-page save that leaves out the notes section (an import, a script)
+            # keeps the notes already there; one that includes it is taken as written.
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    content = internal_notes.carry_notes(f.read(), content, force=False)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(content)
             self.update_index()

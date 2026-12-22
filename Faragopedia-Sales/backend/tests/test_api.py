@@ -365,3 +365,57 @@ def test_archive_with_unlink_and_restore_with_relink_pass_through(client):
 
     r = client.request("DELETE", "/api/pages/bulk", json={"paths": ["clients/test-page.md"], "unlink": True})
     assert r.json()["unlinked_links"] == 2
+
+
+def test_put_internal_notes(client, monkeypatch):
+    import api.routes as routes
+    monkeypatch.setattr(routes, "safe_wiki_filename", lambda path, wm: path)
+    routes._wiki_manager.set_internal_notes = AsyncMock(return_value="# Page\n\n## Internal Notes\n\nhi\n")
+    r = client.put("/api/pages/clients/test-page.md/notes", json={"notes": "hi"})
+    assert r.status_code == 200 and "## Internal Notes" in r.json()["content"]
+    routes._wiki_manager.set_internal_notes.assert_awaited_once_with("clients/test-page.md", "hi")
+
+
+def test_put_internal_notes_too_long_and_missing(client, monkeypatch):
+    import api.routes as routes
+    monkeypatch.setattr(routes, "safe_wiki_filename", lambda path, wm: path)
+    routes._wiki_manager.set_internal_notes = AsyncMock(side_effect=ValueError("Notes are limited"))
+    assert client.put("/api/pages/clients/test-page.md/notes", json={"notes": "x"}).status_code == 413
+    routes._wiki_manager.set_internal_notes = AsyncMock(side_effect=FileNotFoundError("nope"))
+    assert client.put("/api/pages/clients/test-page.md/notes", json={"notes": "x"}).status_code == 404
+
+
+def test_put_internal_notes_rejects_bad_path(client):
+    assert client.put("/api/pages/../etc/passwd.md/notes", json={"notes": "x"}).status_code in (400, 404)
+
+
+def test_chat_provider_failure_is_503_without_details(client, caplog):
+    import httpx
+    import openai
+    import api.routes as routes
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    err = openai.NotFoundError("old-model is no longer available",
+                               response=httpx.Response(404, request=req), body=None)
+    routes._wiki_manager.query = AsyncMock(side_effect=err)
+    with caplog.at_level("ERROR", logger="faragopedia.chat"):
+        r = client.post("/api/chat?query=hello")
+    assert r.status_code == 503
+    assert "old-model" not in r.text
+    assert "no longer available" in caplog.text
+
+
+def test_chat_other_failure_is_500_without_details(client, caplog):
+    import api.routes as routes
+    routes._wiki_manager.query = AsyncMock(side_effect=RuntimeError("secret path /app/x"))
+    with caplog.at_level("ERROR", logger="faragopedia.chat"):
+        r = client.post("/api/chat?query=hello")
+    assert r.status_code == 500
+    assert "secret path" not in r.text
+    assert "secret path" in caplog.text
+
+
+def test_chat_success(client):
+    import api.routes as routes
+    routes._wiki_manager.query = AsyncMock(return_value="An answer")
+    r = client.post("/api/chat?query=hello")
+    assert r.status_code == 200 and r.json() == {"response": "An answer"}
