@@ -170,6 +170,8 @@ roles:
       - Exec. Producer
       - Local Production Manager
       - Local Coordinator
+      # 2021 batch 2 (jobs 2021-66, 2021-143): local production coordinators
+      - Local Production Coordinator
       - Line Producer/Fixer
       # 2023 batch 1 (jobs 354, 359)
       - Line Producers
@@ -217,7 +219,8 @@ roles:
 
   stylist_lead:
     wiki_keep: true
-    aliases: [Stylist, Wardrobe Stylist, Head of Styling, Fashion Editor, Womenswear Editor, Stills Stylist, Senior Style Editor and Stylist, Styling Lead, Stylist Womenswear, Stylist Menswear]
+    aliases: [Stylist, Wardrobe Stylist, Head of Styling, Fashion Editor, Womenswear Editor, Stills Stylist, Senior Style Editor and Stylist, Styling Lead, Stylist Womenswear, Stylist Menswear, Global Fashion Dir. / Stylist]
+    # 2021 batch 2 (job 2021-142): Global Fashion Dir. / Stylist (GQ's fashion director styling the shoot)
     # 2023 batch 6 (job 281): Styling Lead
     # 2024 batch 3 (job 415): Stills Stylist
     # NOT: Styling Assistant, Stylist Assistant, Junior Fashion Editor.
@@ -232,7 +235,8 @@ roles:
 
   makeup_lead:
     wiki_keep: true
-    aliases: [Makeup Artist, Make-up Artist, Make Up Artist, Hair & Makeup Artist, Groomer, Manicurist, Nail Artist, Hair and Makeup Artist, Lead Makeup, Lead Makeup Artist, Makeup, Stills Makeup Artist, Model Makeup, R.F. Makeup, Manicure, HMU Stylist, Make Up & Hair, Hair and Makeup Stylist, Make Up, Campaign & Product Makeup, Campaign & Product Manicurist, Yseult's Campaign Makeup Artist, Naomi's Makeup Artist, Local Manicure]
+    aliases: [Makeup Artist, Make-up Artist, Make Up Artist, Hair & Makeup Artist, Groomer, Manicurist, Nail Artist, Hair and Makeup Artist, Lead Makeup, Lead Makeup Artist, Makeup, Stills Makeup Artist, Model Makeup, R.F. Makeup, Manicure, HMU Stylist, Make Up & Hair, Hair and Makeup Stylist, Make Up, Campaign & Product Makeup, Campaign & Product Manicurist, Yseult's Campaign Makeup Artist, Naomi's Makeup Artist, Local Manicure, MUA, Local Manicurist, Local Manicurista]
+    # 2021 batch 2 (jobs 2021-144, 2021-143): MUA, Local Manicurist, Local Manicurista
     # 2024 batch 3 (jobs 411, 412, 415): Hair and Makeup Artist, Lead Makeup, Lead Makeup Artist, Makeup, Stills Makeup Artist
     # 2024 batch 4 (jobs 393, 400): Model Makeup, R.F. Makeup, Manicure
     # 2023 batch 4 (jobs 301, 306): Campaign & Product Makeup, Campaign & Product Manicurist, Yseult's/Naomi's makeup artists, Local Manicure
@@ -588,6 +592,21 @@ roles:
       - Lighting Equipment Driver
       - Sound Tech
       - Prop Stylist
+      # 2021 batch 2 (jobs 2021-62, -66, -67, -142, -143, -144): hidden technical bench
+      - Digi Techician
+      - Local Transport Manager
+      - Local Transport Coordinator
+      - Wardrobe Truck Driver
+      - Video
+      - Audio
+      - Second Camera Op
+      - Covid
+      - Covid Compliance
+      - Local Seamstress
+      - Technical Stylist
+      - AC
+      - Swing
+      - Set + AV Tech Team
 
   crew_lead:
     # Heads of department and director-level technical roles. Several are directors in
@@ -624,6 +643,7 @@ roles:
       - Studio Manager
       - DIT
       - Location Manager
+      - Location Manager On Set
       - Art Buyer
       # 2024 backfill batch 1 (2026-11-19): not shown; classified so they leave the `other` report
       - DP
@@ -667,6 +687,9 @@ roles:
       # 2023 batch 1 (jobs 354, 355, 358, 360)
       - PAs / Drivers
       - PA / Driver
+      # 2021 batch 2 (jobs 2021-144, 2021-143)
+      - PA / Drivers
+      - Office PA
       - PA
       - Braider
       # 2023 batch 2 (jobs 332, 337, 340)
