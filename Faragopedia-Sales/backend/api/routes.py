@@ -1178,6 +1178,26 @@ async def rebuild_search_index(wm: WM):
         raise HTTPException(status_code=500, detail=f"Error rebuilding index: {str(e)}")
 
 
+class InternalNotesRequest(BaseModel):
+    notes: str
+
+
+# Declared before PUT /pages/{path:path}, which would otherwise swallow ".../notes".
+@router.put("/pages/{path:path}/notes")
+async def put_internal_notes(wm: WM, path: str, payload: InternalNotesRequest):
+    try:
+        safe_path = safe_wiki_filename(path, wm)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    try:
+        content = await wm.set_internal_notes(safe_path, payload.notes)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Page not found")
+    except ValueError as e:
+        raise HTTPException(status_code=413, detail=str(e))
+    return {"content": content}
+
+
 @router.put("/pages/{path:path}")
 async def update_page(wm: WM, path: str, payload: dict):
     try:
