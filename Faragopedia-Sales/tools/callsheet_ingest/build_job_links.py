@@ -72,7 +72,10 @@ def job_folders_from_manifest() -> dict[str, str]:
         if entry.get("status") != "done":
             continue
         low = entry["dropbox_path"].lower()
-        hit = next((v for k, v in overrides.items() if low.startswith(k + "/")), None)
+        # Longest match wins: a misfiled file can carry its own entry (keyed by its full
+        # path) inside a folder that belongs to another job.
+        keys = [k for k in overrides if low == k or low.startswith(k + "/")]
+        hit = overrides[max(keys, key=len)] if keys else None
         if hit:
             out.setdefault(hit[0], hit[1])
             continue

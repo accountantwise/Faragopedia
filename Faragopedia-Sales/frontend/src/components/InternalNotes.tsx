@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Check, AlertCircle } from 'lucide-react';
+import { Loader2, Check, AlertCircle, StickyNote } from 'lucide-react';
 import { API_BASE } from '../config';
 import { Button, Textarea } from './ui';
 
@@ -101,7 +101,7 @@ export default function InternalNotes({ pagePath, notes, onSaved }: Props) {
 
   return (
     <section aria-labelledby="internal-notes-heading" className="internal-notes">
-      <h2 id="internal-notes-heading">Internal notes</h2>
+      <h2 id="internal-notes-heading"><StickyNote className="wiki-h2-icon" aria-hidden="true" />Internal notes</h2>
       <div className="not-prose">
         {editing ? (
           <div>

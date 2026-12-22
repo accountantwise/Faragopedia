@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import '../wiki-doc.css';
 import MDEditor from '@uiw/react-md-editor';
-import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles, Info } from 'lucide-react';
+import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles, Info, ExternalLink, SquarePen } from 'lucide-react';
 
 import ChatPanel from './ChatPanel';
 import InternalNotes, { splitInternalNotes } from './InternalNotes';
@@ -13,6 +13,7 @@ import { API_BASE } from '../config';
 import { Fab, Button, IconButton, Badge, Input, ActionMenu, ActionMenuItem, Dialog, Field } from './ui';
 import { timeAgo, type PagesMetadata } from '../utils/pageMeta';
 import { asOfDate } from '../utils/asOfDate';
+import { typeIcon, sectionIcon, fieldLink } from '../utils/pageIcons';
 import ErrorToast from './ErrorToast';
 import ConfirmDialog from './ConfirmDialog';
 import ArchiveDialog from './ArchiveDialog';
@@ -161,6 +162,30 @@ const TextFrontmatterValue: React.FC<{
     setEditing(false);
     if (draft !== value) onSave(fieldKey, draft);
   };
+
+  const href = !editing ? fieldLink(fieldKey, value) : null;
+  if (href) {
+    // A link opens on click; the pencil beside it edits the value.
+    return (
+      <span className="inline-flex items-center gap-1 min-w-0">
+        <a href={href} target="_blank" rel="noopener noreferrer"
+          className="text-blue-600 dark:text-blue-400 hover:underline truncate inline-flex items-center gap-1">
+          <span className="truncate">{value}</span>
+          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+        </a>
+        <button
+          type="button"
+          className="focus-ring shrink-0 rounded-control p-0.5 text-fg-subtle hover:text-fg hover:bg-surface-muted"
+          onClick={() => { setDraft(value); setEditing(true); }}
+          aria-label={`Edit ${fieldKey}`}
+          title="Edit"
+        >
+          <SquarePen className="w-3 h-3" aria-hidden="true" />
+        </button>
+        {indicator}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (
@@ -1790,6 +1815,20 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                      <ReactMarkdown
                        remarkPlugins={[remarkGfm]}
                        components={{
+                         // The title gets a tile showing what kind of page this is.
+                         h1: ({ node, ...props }) => {
+                           const TypeIcon = typeIcon(selectedPage?.split('/')[0] ?? '');
+                           return (
+                             <div className="wiki-title-row">
+                               <span className="wiki-type-tile" aria-hidden="true"><TypeIcon /></span>
+                               <h1 {...props} />
+                             </div>
+                           );
+                         },
+                         h2: ({ node, children, ...props }) => {
+                           const Icon = sectionIcon(String(React.Children.toArray(children).join('')));
+                           return <h2 {...props}>{Icon && <Icon className="wiki-h2-icon" aria-hidden="true" />}{children}</h2>;
+                         },
                          // Imported pages carry wide tables — a job's people roster is
                          // five columns and some role titles run to 48 characters — so
                          // they scroll inside their own box rather than overflowing the

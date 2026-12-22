@@ -56,6 +56,42 @@
   text-wrap: balance;
 }
 
+/* Page title with a tile showing the page's kind (person, company, callsheet…). */
+.wiki-doc .wiki-title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 6px;
+}
+.wiki-doc .wiki-title-row h1 { margin: 0; }
+.wiki-doc .wiki-type-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.wiki-doc .wiki-type-tile svg { width: 28px; height: 28px; }
+@media (max-width: 640px) {
+  .wiki-doc .wiki-type-tile { width: 44px; height: 44px; border-radius: 12px; }
+  .wiki-doc .wiki-type-tile svg { width: 22px; height: 22px; }
+}
+
+/* Section icons sit in front of the small tracked labels below. */
+.wiki-doc h2 .wiki-h2-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: -2px 8px 0 0;
+  vertical-align: middle;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
 /* The mock-up's signature: section titles as small tracked labels above a rule,
    rather than large bold text competing with the page title. */
 .wiki-doc h2 {
