@@ -199,13 +199,20 @@ def write_dry_run(plan: dict) -> Path:
     return d
 
 
+def strip_internal_notes(content: str) -> str:
+    """The page without its people-written `## Internal Notes` section (see backend agent/internal_notes.py)."""
+    return re.sub(r"^##[ \t]+Internal Notes[ \t]*\n.*?(?=^#{1,2}[ \t]|\Z)", "", content,
+                  flags=re.MULTILINE | re.DOTALL | re.IGNORECASE).rstrip() + "\n"
+
+
 def write_live(plan: dict) -> None:
     print("snapshot:", require_snapshot(f"pre-push-job-{plan['job']}"))
     order = list(plan["new_companies"].items()) + list(plan["new_contacts"].items()) + \
         [(plan["callsheet"], plan["page"])]
     for path, content in order:
         write_page(path, content)
-    bad = [p for p, c in order if get_page(p) != c]
+    # The server keeps a page's Internal Notes across a replace, so leave them out here.
+    bad = [p for p, c in order if strip_internal_notes(get_page(p)) != strip_internal_notes(c)]
     if bad:
         raise SystemExit(f"READ-BACK MISMATCH on {bad}")
     print(f"written and verified: {len(order)} pages")

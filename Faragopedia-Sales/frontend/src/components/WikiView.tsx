@@ -6,6 +6,7 @@ import MDEditor from '@uiw/react-md-editor';
 import { FileText, ChevronRight, Loader2, ArrowLeft, ArrowRight, Edit3, Save, X, Trash2, Download, Plus, FilePlus, MoreVertical, MessageSquare, FolderPlus, Pencil, Search, ListChecks, MoveRight, List, Upload, Link2, Tags, Sparkles, Info } from 'lucide-react';
 
 import ChatPanel from './ChatPanel';
+import InternalNotes, { splitInternalNotes } from './InternalNotes';
 import ImportWikiModal from './ImportWikiModal';
 
 import { API_BASE } from '../config';
@@ -201,6 +202,9 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
   const [showImportModal, setShowImportModal] = useState(false);
   const [entityTypes, setEntityTypes] = useState<Record<string, { name: string; description?: string; singular?: string }>>({});
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
+  // The page on screen now, for async callbacks that finish after the reader moves on.
+  const selectedPageRef = useRef<string | null>(null);
+  selectedPageRef.current = selectedPage;
   const [content, setContent] = useState<string | null>(null);
   const [backlinks, setBacklinks] = useState<string[]>([]);
   const [historyStack, setHistoryStack] = useState<string[]>([]);
@@ -1750,7 +1754,10 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
             )}
             <div className="wiki-doc prose prose-slate dark:prose-invert max-w-4xl mx-auto break-words">
               {(() => {
-                 const { tags, content: cleanContent } = parseFrontmatter(content);
+                 const { tags, content: fullBody } = parseFrontmatter(content);
+                 // The notes section is shown as its own editable box below the page.
+                 const showNotes = !isEditing && !isSystemPage && !!selectedPage;
+                 const { body: cleanContent, notes } = showNotes ? splitInternalNotes(fullBody) : { body: fullBody, notes: '' };
                  const correctAsOf = asOfDate(cleanContent);
                  return (
                    <>
@@ -1837,6 +1844,19 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                      >
                        {processWikiLinks(cleanContent, pageTree)}
                      </ReactMarkdown>
+                     {showNotes && selectedPage && (
+                       <InternalNotes
+                         pagePath={selectedPage}
+                         notes={notes}
+                         onSaved={(path, newContent) => {
+                           // Only refresh the view if the reader is still on that page.
+                           if (path === selectedPageRef.current) {
+                             setContent(newContent);
+                             setEditedContent(newContent);
+                           }
+                         }}
+                       />
+                     )}
                    </>
                  );
               })()}
