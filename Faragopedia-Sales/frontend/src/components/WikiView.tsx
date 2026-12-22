@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import '../wiki-doc.css';
 import MDEditor from '@uiw/react-md-editor';
@@ -1786,8 +1786,88 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                  const showNotes = !isEditing && !isSystemPage && !!selectedPage;
                  const { body: cleanContent, notes } = showNotes ? splitInternalNotes(fullBody) : { body: fullBody, notes: '' };
                  const correctAsOf = asOfDate(cleanContent);
+                 // The page title is shown first, above the details box, so it is
+                 // the first thing you see. Only a title at the very top moves.
+                 const titleMatch = cleanContent.match(/^\s*#[ \t]+[^\n]*(?:\n|$)/);
+                 const titleLine = titleMatch ? titleMatch[0].trim() : '';
+                 const bodyContent = titleMatch ? cleanContent.slice(titleMatch[0].length) : cleanContent;
+                 const mdComponents: Components = {
+                   // The title gets a tile showing what kind of page this is.
+                   h1: ({ node, ...props }) => {
+                     const TypeIcon = typeIcon(selectedPage?.split('/')[0] ?? '');
+                     return (
+                       <div className="wiki-title-row">
+                         <span className="wiki-type-tile" aria-hidden="true"><TypeIcon /></span>
+                         <h1 {...props} />
+                       </div>
+                     );
+                   },
+                   h2: ({ node, children, ...props }) => {
+                     const Icon = sectionIcon(String(React.Children.toArray(children).join('')));
+                     return <h2 {...props}>{Icon && <Icon className="wiki-h2-icon" aria-hidden="true" />}{children}</h2>;
+                   },
+                   // Imported pages carry wide tables — a job's people roster is
+                   // five columns and some role titles run to 48 characters — so
+                   // they scroll inside their own box rather than overflowing the
+                   // prose column. The box carries the border and shadow; see
+                   // wiki-doc.css.
+                   table: ({ node, ...props }) => (
+                     <div className="wiki-table-scroll">
+                       <table {...props} />
+                     </div>
+                   ),
+                   // Status tokens are written as inline code by the ingest
+                   // (`staff (UK)`, `freelance`) because markdown cannot carry an
+                   // attribute. Tag them here so the stylesheet can show staff in
+                   // the accent colour and leave freelance grey — freelance is the
+                   // default on a callsheet, so staff is the exception worth
+                   // noticing.
+                   code: ({ node, children, ...props }) => {
+                     const text = String(children);
+                     const badge = /^staff\b/i.test(text)
+                       ? 'staff'
+                       : /^freelance$/i.test(text)
+                       ? 'freelance'
+                       : undefined;
+                     return <code {...props} data-badge={badge}>{children}</code>;
+                   },
+                   a: ({ node, ...props }) => {
+                     const isInternal = props.href?.startsWith('#');
+                     if (isInternal) {
+                       const ref = props.href?.slice(1); // e.g. "clients__louis-vuitton"
+                       const pagePath = ref?.replace('__', '/') + '.md'; // "clients/louis-vuitton.md"
+                       return (
+                         <a
+                           {...props}
+                           onClick={(e) => {
+                             e.preventDefault();
+                             if (pagePath) fetchPageContent(pagePath);
+                           }}
+                           className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
+                         >
+                           {props.children}
+                         </a>
+                       );
+                     }
+                     return (
+                       <a 
+                         {...props} 
+                         className="text-blue-600 dark:text-blue-400 hover:underline" 
+                         target="_blank" 
+                         rel="noopener noreferrer" 
+                       />
+                     );
+                   }
+                 };
                  return (
                    <>
+                     {titleLine && (
+                       <div className="mb-6">
+                         <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                           {processWikiLinks(titleLine, pageTree)}
+                         </ReactMarkdown>
+                       </div>
+                     )}
                      {correctAsOf && (
                        <p className="not-prose text-xs text-fg-muted mb-3">
                          Information correct as of <span className="font-medium text-fg">{correctAsOf}</span>
@@ -1812,78 +1892,8 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                          ))}
                        </dl>
                      )}
-                     <ReactMarkdown
-                       remarkPlugins={[remarkGfm]}
-                       components={{
-                         // The title gets a tile showing what kind of page this is.
-                         h1: ({ node, ...props }) => {
-                           const TypeIcon = typeIcon(selectedPage?.split('/')[0] ?? '');
-                           return (
-                             <div className="wiki-title-row">
-                               <span className="wiki-type-tile" aria-hidden="true"><TypeIcon /></span>
-                               <h1 {...props} />
-                             </div>
-                           );
-                         },
-                         h2: ({ node, children, ...props }) => {
-                           const Icon = sectionIcon(String(React.Children.toArray(children).join('')));
-                           return <h2 {...props}>{Icon && <Icon className="wiki-h2-icon" aria-hidden="true" />}{children}</h2>;
-                         },
-                         // Imported pages carry wide tables — a job's people roster is
-                         // five columns and some role titles run to 48 characters — so
-                         // they scroll inside their own box rather than overflowing the
-                         // prose column. The box carries the border and shadow; see
-                         // wiki-doc.css.
-                         table: ({ node, ...props }) => (
-                           <div className="wiki-table-scroll">
-                             <table {...props} />
-                           </div>
-                         ),
-                         // Status tokens are written as inline code by the ingest
-                         // (`staff (UK)`, `freelance`) because markdown cannot carry an
-                         // attribute. Tag them here so the stylesheet can show staff in
-                         // the accent colour and leave freelance grey — freelance is the
-                         // default on a callsheet, so staff is the exception worth
-                         // noticing.
-                         code: ({ node, children, ...props }) => {
-                           const text = String(children);
-                           const badge = /^staff\b/i.test(text)
-                             ? 'staff'
-                             : /^freelance$/i.test(text)
-                             ? 'freelance'
-                             : undefined;
-                           return <code {...props} data-badge={badge}>{children}</code>;
-                         },
-                         a: ({ node, ...props }) => {
-                           const isInternal = props.href?.startsWith('#');
-                           if (isInternal) {
-                             const ref = props.href?.slice(1); // e.g. "clients__louis-vuitton"
-                             const pagePath = ref?.replace('__', '/') + '.md'; // "clients/louis-vuitton.md"
-                             return (
-                               <a
-                                 {...props}
-                                 onClick={(e) => {
-                                   e.preventDefault();
-                                   if (pagePath) fetchPageContent(pagePath);
-                                 }}
-                                 className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
-                               >
-                                 {props.children}
-                               </a>
-                             );
-                           }
-                           return (
-                             <a 
-                               {...props} 
-                               className="text-blue-600 dark:text-blue-400 hover:underline" 
-                               target="_blank" 
-                               rel="noopener noreferrer" 
-                             />
-                           );
-                         }
-                       }}
-                     >
-                       {processWikiLinks(cleanContent, pageTree)}
+                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                       {processWikiLinks(bodyContent, pageTree)}
                      </ReactMarkdown>
                      {showNotes && selectedPage && (
                        <InternalNotes
