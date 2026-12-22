@@ -1791,6 +1791,7 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                  const titleMatch = cleanContent.match(/^\s*#[ \t]+[^\n]*(?:\n|$)/);
                  const titleLine = titleMatch ? titleMatch[0].trim() : '';
                  const bodyContent = titleMatch ? cleanContent.slice(titleMatch[0].length) : cleanContent;
+                 const showFallbackTitle = !titleMatch && !isSystemPage && !/^#[ \t]/m.test(cleanContent);
                  const mdComponents: Components = {
                    // The title gets a tile showing what kind of page this is.
                    h1: ({ node, ...props }) => {
@@ -1861,11 +1862,22 @@ const WikiView: React.FC<WikiViewProps> = ({ pagesMetadata, onMarkPageRead, onMa
                  };
                  return (
                    <>
-                     {titleLine && (
+                     {titleLine ? (
                        <div className="mb-6">
                          <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
                            {processWikiLinks(titleLine, pageTree)}
                          </ReactMarkdown>
+                       </div>
+                     ) : showFallbackTitle && selectedPage && (
+                       // Most imported pages (companies, contacts…) have no '# Title'
+                       // line, only a name in the details, so show the page's name.
+                       <div className="mb-6">
+                         <div className="wiki-title-row">
+                           <span className="wiki-type-tile" aria-hidden="true">
+                             {React.createElement(typeIcon(selectedPage.split('/')[0]))}
+                           </span>
+                           <h1>{pageLabel(selectedPage)}</h1>
+                         </div>
                        </div>
                      )}
                      {correctAsOf && (
