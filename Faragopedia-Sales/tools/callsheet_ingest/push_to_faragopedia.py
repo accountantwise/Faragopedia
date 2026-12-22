@@ -61,6 +61,8 @@ FOLDER_FIELDS = [
     {"name": "shoot_end", "type": "date", "description": "Latest callsheet date on the job"},
     {"name": "job_folder_key", "type": "string",
      "description": "Stable key for the source job folder, resolved via a lookup table"},
+    {"name": "job_number_estimated", "type": "string",
+     "description": "True when the job number is estimated or a placeholder (2021 folders carry none)"},
 ]
 FOLDER_SECTIONS = ["Overview", "Shoot Days", "People", "Source"]
 

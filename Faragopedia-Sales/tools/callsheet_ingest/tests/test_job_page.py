@@ -215,3 +215,38 @@ def test_render_job_page_states_city_is_farago_office_not_shoot_location(monkeyp
     monkeypatch.setenv("FARAGOPEDIA_WIKI_URL", "https://faragopedia.accountantwise.uk")
     page = render_job_page("526", [day], None)
     assert "Run out of the London office" in page
+
+
+# --- 2021 job IDs (added 2026-12-22) ---------------------------------------------------
+
+def _day21(source):
+    fm = {"campaign": "Test", "client": "Acme", "shoot_date": "2021-10-05", "job_folder_key": "job-2021-142"}
+    if source:
+        fm["job_number_source"] = source
+    return make_day(fm, [])
+
+
+@pytest.mark.parametrize("source,line", [
+    ("estimated", "Job number estimated from the archive order"),
+    ("placeholder", "Placeholder job number"),
+])
+def test_render_job_page_flags_estimated_job_numbers(monkeypatch, source, line):
+    monkeypatch.setenv("FARAGOPEDIA_WIKI_URL", "https://example.test")
+    page = render_job_page("2021-142", [_day21(source)], None)
+    assert "job_reference_number: 2021-142" in page
+    assert "job_number_estimated: true" in page.split("\n---\n")[0]
+    assert line in page and "Job **2021-142**" in page
+
+
+@pytest.mark.parametrize("source", [None, "folder"])
+def test_render_job_page_real_numbers_are_not_flagged(monkeypatch, source):
+    monkeypatch.setenv("FARAGOPEDIA_WIKI_URL", "https://example.test")
+    page = render_job_page("2021-179", [_day21(source)], None)
+    assert "job_number_estimated" not in page and "estimated from the archive" not in page
+
+
+def test_page_path_for_2021_ids():
+    from postprocess import page_path
+    assert page_path("2021-179", [_day21("folder")]) == "callsheets/2021-179-test.md"
+    assert page_path("2021-01", [_day21("placeholder")]) == "callsheets/2021-01-test.md"
+    assert page_path("526", [_day21(None)]) == "callsheets/0526-test.md"

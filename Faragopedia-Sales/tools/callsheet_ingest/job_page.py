@@ -184,6 +184,11 @@ def render_job_page(job: str, days: list[Day], dropbox_job_folder: str | None,
     first = days[0].sheet.frontmatter
 
     title = campaigns[0] if campaigns else f"Job {job}"
+    # 2021 folders mostly carry no job number: jobs-2021.json gives them an estimated or
+    # placeholder one, which the page must not pass off as Farago's own (backfill writes
+    # job_number_source into every extract; absent means printed on the folder).
+    number_source = str(first.get("job_number_source", "folder"))
+    estimated = number_source in ("estimated", "placeholder")
     lines = [
         "---",
         "type: callsheet",
@@ -196,6 +201,7 @@ def render_job_page(job: str, days: list[Day], dropbox_job_folder: str | None,
         f"shoot_start: {dates[0] if dates else 'unknown'}",
         f"shoot_end: {dates[-1] if dates else 'unknown'}",
         f"job_folder_key: {first.get('job_folder_key', 'unknown')}",
+        *(["job_number_estimated: true"] if estimated else []),
         "---",
         "",
         f"# {title}",
@@ -210,6 +216,10 @@ def render_job_page(job: str, days: list[Day], dropbox_job_folder: str | None,
         f"Production company: {first.get('production_company', 'unknown')}.",
         "",
     ]
+    if number_source == "estimated":
+        lines += ["Job number estimated from the archive order: the job folder carries no number.", ""]
+    elif number_source == "placeholder":
+        lines += ["Placeholder job number (year and order in the archive): the job folder carries no number.", ""]
     if len(campaigns) > 1:
         lines += [
             f"This job covers {len(campaigns)} campaigns — "
