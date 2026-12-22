@@ -163,3 +163,19 @@ def test_2021_folders_resolve_through_jobs_override(tmp_path, monkeypatch):
     folders = bjl.job_folders_from_manifest()
     assert folders == {"2021-179": f"{base}/ACME KIDS x ALEX EXAMPLE_FPL179",
                        "2021-171": f"{base}/ACME MAN x SAM SAMPLE"}
+
+
+def test_a_misfiled_file_keeps_its_own_job(tmp_path, monkeypatch):
+    # One sheet filed in another job's folder gets its own entry keyed by its full path.
+    base = "/Sylvia Farago LTD Team Folder/File Storage/2021/Advertising"
+    misfiled = f"{base}/ACME AW22_FPL183/CALL SHEET/OTHER BRAND CHAPTER 2.xlsx"
+    write_manifest(tmp_path / "manifest.json", {
+        "a": entry(f"{base}/ACME AW22_FPL183/CALL SHEET/SHOOT/x.xlsx"),
+        "b": entry(misfiled),
+    })
+    (tmp_path / "jobs-2021.json").write_text(json.dumps({"london": {
+        f"{base}/ACME AW22_FPL183": {"job": "2021-183"},
+        misfiled: {"job": "2021-184"}}}))
+    monkeypatch.setattr(bjl, "MANIFEST", tmp_path / "manifest.json")
+    assert bjl.job_folders_from_manifest() == {"2021-183": f"{base}/ACME AW22_FPL183",
+                                               "2021-184": misfiled}
