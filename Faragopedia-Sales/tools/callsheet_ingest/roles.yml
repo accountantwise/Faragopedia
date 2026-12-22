@@ -92,6 +92,8 @@ roles:
       - Studio Director
       - Design Director
       - Brand Director
+      # 2021 batch 1 (job 2021-183): Associate Creative Director
+      - Associate Creative Director
 
   client_contact:
     wiki_keep: true
@@ -134,6 +136,8 @@ roles:
       - Producer, Farago Projects
       # 2024 backfill batch 1 (2026-11-19): producer and coordinator variants under the production heading (jobs 435, 438, 439, 440)
       - On Set Producer
+      # 2021 batch 1 (job 2021-163): Producer on Set
+      - Producer on Set
       - Line Producer
       - Local Producer
       - Local Line Producer
@@ -206,7 +210,8 @@ roles:
 
   casting_director:
     wiki_keep: true
-    aliases: [Casting Director, Casting, Casting Direction, Casting Director Team, Casting Directors, Street Casting, Castng Director]
+    aliases: [Casting Director, Casting, Casting Direction, Casting Director Team, Casting Directors, Street Casting, Castng Director, Casting Associate]
+    # 2021 batch 1 (job 2021-165): Casting Associate
     # 2024 batch 3 (job 415): Casting
     # 2024 batch 5 (job 385): Casting Direction
 
@@ -237,7 +242,8 @@ roles:
     # CONFIRMED by Simon 2026-08-31, having been absent from the brief's keep-list:
     # "anything that's a director or important, obviously we want to keep it."
     wiki_keep: true
-    aliases: [Art Director, Art Directors, Senior Art Director, Head of Art Direction, Art Direction, Associate Art Director, Art Direction Team]
+    aliases: [Art Director, Art Directors, Senior Art Director, Head of Art Direction, Art Direction, Associate Art Director, Art Direction Team, On-Set Art Director]
+    # 2021 batch 1 (job 2021-185): On-Set Art Director
     # 2023 batch 6 (jobs 275, 277): Associate Art Director, Art Direction Team
     # NOT: Art Direction Assistant, Art Director Assistant, Art Director Agent.
 
@@ -575,6 +581,13 @@ roles:
       - Meta Operator
       - Splitz Driver
       - Base Contact
+      # 2021 batch 1 (jobs 2021-165, 2021-178, 2021-68): hidden technical bench
+      - Digital Technician
+      - Transport Coordinator
+      - Prod Equipment Driver
+      - Lighting Equipment Driver
+      - Sound Tech
+      - Prop Stylist
 
   crew_lead:
     # Heads of department and director-level technical roles. Several are directors in
@@ -736,7 +749,8 @@ roles:
     # Contact: 1% of talent rows carry a direct number, 44% have an agent row beneath. So
     # in practice the contact route is the agency, via the relational `agent` rule — which
     # now also means talent agents ARE kept, since their principal is kept.
-    aliases: [Talent, Model, Artist Collaborator, Cast, MW Model, WW Model, Fitting Model, Fit Models, Fit Model, Models, Model (Fitting), Talent (Fitting), Fitting Models, Adidas Runner, Talent 1, Talent 2, Talent 3, Talent 4, Talent 5, Talent 6, Talent 7, Hero Talent, Extra, Campaign Shoot Talent, Product Shoot Talent, Model 1, Model 2, Model 3, Model 4, Model 5, Extra Talent, Grace Fitting Model, Extras]
+    aliases: [Talent, Model, Artist Collaborator, Cast, MW Model, WW Model, Fitting Model, Fit Models, Fit Model, Models, Model (Fitting), Talent (Fitting), Fitting Models, Adidas Runner, Talent 1, Talent 2, Talent 3, Talent 4, Talent 5, Talent 6, Talent 7, Hero Talent, Extra, Campaign Shoot Talent, Product Shoot Talent, Model 1, Model 2, Model 3, Model 4, Model 5, Extra Talent, Grace Fitting Model, Extras, Fit / Looks Model]
+    # 2021 batch 1 (job 2021-165): Fit / Looks Model
     # 2024 batch 3: men's and women's model rows, fitting model (jobs 412, 413): MW Model, WW Model, Fitting Model
     # 2024 batch 4 (job 393): Fit Models, Fit Model
     # 2024 batch 5 (job 381): Models
